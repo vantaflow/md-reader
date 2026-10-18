@@ -340,7 +340,7 @@ boîte d'impression système, pour que son sommaire porte lui aussi ses numéros
 
 ## 📄 Licence
 
-[MIT](./LICENSE) © 2026 Khalil Ben Azzouz
+[MIT](./LICENSE) © 2026 vantaflow
 
 ---
 

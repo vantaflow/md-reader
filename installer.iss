@@ -3,7 +3,7 @@
 
 #define MyAppName "MD Reader"
 #define MyAppVersion "1.10.0"
-#define MyAppPublisher "vantaflow"
+#define MyAppPublisher "Vanta Flow"
 #define MyAppURL "https://github.com/vantaflow/md-reader"
 #define MyAppExeName "MD Reader.exe"
 #define MyAppId "A6F2C8B3-7E4D-4F1A-9B2C-1D3E5F6A7B8C"

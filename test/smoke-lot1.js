@@ -202,12 +202,8 @@ const pause = (ms) => h.attendre(ms);
   const sysSombre = await h.js(`document.documentElement.getAttribute('data-theme')`);
   nativeTheme.themeSource = 'light';
   // La notification du changement de thème système peut tarder sur les
-  // machines d'intégration : on attend jusqu'à 3 s.
-  let sysClair = null;
-  for (let i = 0; i < 30 && sysClair !== 'light'; i++) {
-    await pause(100);
-    sysClair = await h.js(`document.documentElement.getAttribute('data-theme')`);
-  }
+  // machines d'intégration.
+  const sysClair = await h.jusqua(() => h.js(`document.documentElement.getAttribute('data-theme')`), (t) => t === 'light');
   check('Thème système — suit le système sombre', sysSombre === 'dark', sysSombre);
   check('Thème système — suit le système clair à chaud', sysClair === 'light', sysClair);
   nativeTheme.themeSource = 'dark';
@@ -413,8 +409,7 @@ const pause = (ms) => h.attendre(ms);
     const item = trouver(libelle);
     if (!item || typeof item.click !== 'function') { check(nomCheck, false, 'entrée introuvable : ' + libelle); return; }
     item.click();
-    await pause(250);
-    const v = await h.js(lire);
+    const v = await h.jusqua(() => h.js(lire), (lu) => JSON.stringify(lu) === JSON.stringify(attendu));
     check(nomCheck, JSON.stringify(v) === JSON.stringify(attendu), JSON.stringify(v));
   };
   await h.js(`window.mdrSettings.set('modeDefaut', 'a4'); true`);

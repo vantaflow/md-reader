@@ -96,14 +96,13 @@ const glisser = (de, vers, moitie) => h.js(`(() => {
 
   // Clic : l'éditeur et l'aperçu sautent à la section.
   await clic('#toc a.plan-item[data-indice="3"]');
-  await pause(500);
-  const saut = await h.jsonJs(`(() => {
+  const saut = await h.jusqua(() => h.jsonJs(`(() => {
     const ed = window.mdr.editeur();
     const ligne = ed.view.state.doc.lineAt(ed.view.state.selection.main.head);
     const ap = window.mdr.apercu();
     const titre = Array.from(ap.querySelectorAll('h1')).find((e) => e.textContent.trim() === 'Beta');
     return { texte: ligne.text, scroll: ap.scrollTop, ecart: Math.abs(titre.getBoundingClientRect().top - ap.getBoundingClientRect().top), editeurScroll: ed.getScrollDOM().scrollTop };
-  })()`);
+  })()`), (s) => s.texte === '# Beta' && s.scroll > 100 && s.ecart < 40 && s.editeurScroll > 100);
   check('Plan — le clic place le curseur de l’éditeur sur le titre', saut.texte === '# Beta', JSON.stringify(saut));
   check('Plan — le clic fait défiler l’aperçu jusqu’à la section', saut.scroll > 100 && saut.ecart < 40, JSON.stringify(saut));
   check('Plan — le clic fait aussi défiler l’éditeur', saut.editeurScroll > 100, JSON.stringify(saut));

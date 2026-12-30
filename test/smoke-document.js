@@ -172,8 +172,7 @@ const sync = async () => { await h.js('window.mdr.document.synchroniser()'); ret
   await selectionnerTout();
   await clic('#ruban [data-cmd="gras"]');
   check('Ruban — le bouton Gras met en gras', (await sync()).trim() === '**Du texte pour la mise en forme**');
-  await pause(80);
-  check('Ruban — le bouton Gras est enfoncé sur la sélection', await h.js('document.querySelector("#ruban [data-cmd=gras]").classList.contains("actif")'));
+  check('Ruban — le bouton Gras est enfoncé sur la sélection', await h.jusqua(() => h.js('document.querySelector("#ruban [data-cmd=gras]").classList.contains("actif")'), Boolean));
   await clic('#ruban [data-cmd="gras"]');
   await h.js(`(() => { const s = document.querySelector('#ruban [data-cmd="police"]'); s.value = 'Georgia, serif'; s.dispatchEvent(new Event('change')); })()`);
   await h.js(`(() => { const s = document.querySelector('#ruban [data-cmd="taille"]'); s.value = '14pt'; s.dispatchEvent(new Event('change')); })()`);

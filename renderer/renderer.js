@@ -704,12 +704,11 @@ function paginer() {
     // seul (plus haut qu'une page). Il occupe alors une feuille allongée,
     // fermée aussitôt pour que la suite reprenne sur une page normale.
     if (contenu.childNodes.length > 1) {
-      // Un titre ne reste pas seul en bas de page : il suit son bloc.
-      const precedent = noeud.previousSibling;
-      const titreOrphelin = precedent && contenu.childNodes.length > 2 && /^H[1-6]$/.test(precedent.nodeName);
+      // Un titre ne reste pas seul en bas de page : il suit son bloc, avec les titres juste au-dessus de lui.
+      const titres = [];
+      for (let t = noeud.previousSibling; t && t.previousSibling && /^H[1-6]$/.test(t.nodeName); t = t.previousSibling) titres.unshift(t);
       contenu = nouvelleFeuille(feuilles);
-      if (titreOrphelin) contenu.appendChild(precedent);
-      contenu.appendChild(noeud);
+      contenu.append(...titres, noeud);
     }
     if (deborde(contenu)) {
       // Seul sur sa feuille et encore trop haut : une liste ou un tableau se coupe.

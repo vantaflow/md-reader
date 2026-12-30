@@ -79,6 +79,9 @@ function lireMiseEnPage(dom) {
   return { align, indent: m ? Math.min(8, Math.round(Number(m[1]) / 2)) : 0 };
 }
 
+// Une liste « serrée » (sans ligne vide entre ses éléments) n'espace pas ses éléments, comme dans l'aperçu.
+const classeListe = (n) => (n.attrs.tight ? { class: 'serree' } : {});
+
 const tables = tableNodes({
   tableGroup: 'block',
   cellContent: 'paragraph',
@@ -142,7 +145,7 @@ const nodes = {
     group: 'block',
     attrs: { tight: { default: true } },
     parseDOM: [{ tag: 'ul' }],
-    toDOM() { return ['ul', 0]; },
+    toDOM(n) { return ['ul', classeListe(n), 0]; },
   },
 
   ordered_list: {
@@ -150,7 +153,7 @@ const nodes = {
     group: 'block',
     attrs: { start: { default: 1 }, tight: { default: true } },
     parseDOM: [{ tag: 'ol', getAttrs: (dom) => ({ start: dom.hasAttribute('start') ? Number(dom.getAttribute('start')) || 1 : 1 }) }],
-    toDOM(n) { return n.attrs.start === 1 ? ['ol', 0] : ['ol', { start: n.attrs.start }, 0]; },
+    toDOM(n) { return ['ol', { ...classeListe(n), ...(n.attrs.start === 1 ? {} : { start: n.attrs.start }) }, 0]; },
   },
 
   // `checked` : null = élément ordinaire ; false / true = case de liste de tâches.

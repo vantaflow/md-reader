@@ -174,7 +174,9 @@
     p.append(
       groupe('Édition',
         bouton({ cmd: 'annuler', libelle: '↶', titre: 'Annuler (Cmd/Ctrl+Z)', action: () => ctrl.annuler() }),
-        bouton({ cmd: 'refaire', libelle: '↷', titre: 'Rétablir (Cmd/Ctrl+Maj+Z)', action: () => ctrl.refaire() })),
+        bouton({ cmd: 'refaire', libelle: '↷', titre: 'Rétablir (Cmd/Ctrl+Maj+Z)', action: () => ctrl.refaire() }),
+        el('br'),
+        bouton({ cmd: 'rechercher', libelle: '🔍', titre: 'Rechercher et remplacer dans la page (Cmd/Ctrl+F)', action: () => window.commands.run('document:rechercher') })),
       groupe('Police',
         selecteur({ cmd: 'police', titre: 'Police', options: POLICES, classe: 'large', change: (v) => ctrl.style({ fontFamily: v || null }) }),
         selecteur({ cmd: 'taille', titre: 'Taille (points)', options: [['', 'Taille'], ...TAILLES.map((t) => [t + 'pt', t])], classe: 'etroit', change: (v) => ctrl.style({ fontSize: v || null }) }),

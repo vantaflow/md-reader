@@ -75,7 +75,7 @@ const sync = async () => { await h.js('window.mdr.document.synchroniser()'); ret
   check('Mode — le réglage « mode d’édition » suit', (await h.js('window.mdr.reglages.get("modeEdition")')) === 'document');
   check('Mode — l’éditeur de code et l’aperçu ne sont plus visibles', await h.js('getComputedStyle(document.getElementById("editor")).display === "none" && document.getElementById("preview").getBoundingClientRect().right < 0'));
   check('Mode — la page contient les éléments du document', await h.js(`(() => { const d = document.querySelector('.pm-doc'); return !!d.querySelector('h1') && !!d.querySelector('strong') && !!d.querySelector('table') && !!d.querySelector('.markdown-alert') && !!d.querySelector('li.tache') && !!d.querySelector('pre.bloc-code') && !!d.querySelector('.mermaid-bloc') && !!d.querySelector('.bloc-brut') && !!d.querySelector('.note-def') && !!d.querySelector('.katex'); })()`));
-  check('Mode — la page est une feuille aux dimensions du format', await h.js(`(() => { const r = document.getElementById('document-page'); return r.offsetWidth > 700 && getComputedStyle(r).boxShadow !== 'none'; })()`));
+  check('Mode — la page est une feuille aux dimensions du format', await h.js(`(() => { const r = document.querySelector('#document-page .doc-feuille'); return r.offsetWidth > 700 && r.offsetHeight > r.offsetWidth && getComputedStyle(r).boxShadow !== 'none'; })()`));
   await h.js('window.mdr.document.sortir()');
   await pause(200);
   check('Aller-retour sans modification : le texte est identique à l’octet près', (await cm()) === SOURCE);

@@ -34,10 +34,9 @@ Construit avec [Electron](https://www.electronjs.org/) + [CodeMirror 6](https://
 
 ## 🆕 Nouveautés
 
-**1.13.0 — tous les diagrammes sans code**
+**1.12.0 — vraies pages, diagrammes, Word et courrier**
+- **Mode Document** : de **vraies pages** à l'écran, coupées selon les mêmes règles que l'aperçu en feuilles (listes et tableaux entre deux lignes, en-tête de tableau répété, titre jamais seul en bas de page) ; **rechercher et remplacer** dans la page (`Cmd/Ctrl+F`) ; emoji `:nom:` affichés
 - **Éditeur de diagrammes** : neuf types de plus à remplir par listes, avec aperçu en direct — Gantt, classes, états, entités-relations, parcours utilisateur, camembert, frise chronologique, quadrant et carte mentale (en plus de l'organigramme et de la séquence)
-
-**1.12.0 — Word et courrier**
 - **Export Word** : les formules deviennent de vraies équations Word, modifiables ; les diagrammes Mermaid sont toujours exportés en image (les organigrammes étaient remplacés par « [schéma] ») ; tableaux et images prennent la largeur utile de la page choisie (A3 à A5, Letter, Legal, portrait ou paysage, marges réglées)
 - **Copie en HTML riche** : formules et diagrammes copiés en images pour Outlook, Teams et Word, avec leur code en texte de remplacement
 
@@ -69,7 +68,7 @@ Construit avec [Electron](https://www.electronjs.org/) + [CodeMirror 6](https://
 ## 🗺️ Prochaines versions
 
 **Prévu**
-- **Mode Document** : pagination exacte à l'écran (vraies pages au lieu d'un repère tous les 297 mm), recherche et remplacement dans la page, emoji rendus dans la page, alignement et retrait dans les listes et les cellules
+- **Mode Document** : alignement et retrait dans les listes et les cellules
 - **Import Word** : images extraites dans `images/` à l'enregistrement au lieu de rester intégrées
 - **Application signée et notariée** (macOS et Windows) pour supprimer l'avertissement au premier lancement, avec installation de la mise à jour en un clic
 
@@ -124,8 +123,10 @@ Un second mode d'édition, à côté du mode code : le document s'édite **direc
   ```
 - **Tableaux** : ajouter / supprimer lignes et colonnes, alignement de colonne, ligne d'en-tête, menu contextuel (clic droit), `Tab` pour passer à la cellule suivante. La **fusion de cellules n'existe pas** : le Markdown ne sait pas la représenter, l'entrée du menu est affichée désactivée avec cette explication.
 - **Éditeur de diagramme visuel** (Mermaid, sans code) : modale ouverte depuis Insertion, menu Format, palette, barre d'outils du mode code, **double-clic sur un diagramme** de l'aperçu ou de la page. Organigramme : nœuds (rectangle, arrondi, losange, cercle), texte, liens (flèche, trait, pointillé, épais) avec texte, direction TB / LR / BT / RL, déplacement sur le canevas, liaison par glisser depuis la poignée, par *Maj+clic* ou par le bouton « Relier », aperçu Mermaid en direct. Séquence : participants et messages en liste. **Gantt, classes, états, entités-relations, parcours utilisateur, camembert, frise chronologique, quadrant et carte mentale** se remplissent aussi par listes (ajouter, modifier, monter, descendre, supprimer). Les positions sont mémorisées dans un commentaire `%% mdr:pos`. Un diagramme non reconnu (sous-graphes, styles, notes, boucles, commentaires dans les types en listes…) s'ouvre **en lecture seule** avec un message et n'est jamais réécrit.
+- **Vraies pages** : feuilles séparées et numérotées, aux dimensions et marges réglées, redécoupées pendant la frappe ; le fichier n'est jamais modifié par la mise en pages
+- **Rechercher et remplacer** (`Cmd/Ctrl+F`) : casse, mot entier, un par un ou tout d'un coup (une seule étape à annuler) ; trouve aussi un mot en partie en gras, dans les tableaux et le code
 - **Raccourcis** : `Cmd/Ctrl+B / I / U`, `Cmd/Ctrl+K` (lien), `Cmd/Ctrl+Alt+1..3` (titres), listes `Cmd/Ctrl+Maj+7/8/9`, `Cmd/Ctrl+Entrée` (saut de page), `Cmd/Ctrl+Z` et `Cmd/Ctrl+Maj+Z` ; le menu Édition > Annuler / Rétablir utilise le même historique.
-- **Limites connues** : pas de fusion de cellules ; l'alignement et le retrait ne s'appliquent pas aux éléments de liste ni aux cellules ; les pages sont indiquées par un trait tous les 297 mm (pas de pagination exacte à l'écran, l'aperçu A4 et le PDF restent la référence) ; pas de recherche dans le document en mode Document (utiliser le mode code) ; les emoji `:nom:` restent du texte dans la page ; un lien de référence `[x][ref]` est converti en lien direct, sa définition est conservée en fin de document ; les fins de ligne et le front-matter sont conservés, mais un document modifié est réécrit en forme canonique.
+- **Limites connues** : pas de fusion de cellules ; l'alignement et le retrait ne s'appliquent pas aux éléments de liste ni aux cellules ; un paragraphe ne se coupe pas entre deux pages à l'écran ni dans l'aperçu, alors que le PDF peut le couper (et a ses propres marges) : le nombre de pages du PDF peut donc différer ; le sommaire, les images légendées et les notes n'occupent pas la même hauteur dans la page que dans l'aperçu, ce qui peut décaler une coupure ; un lien de référence `[x][ref]` est converti en lien direct, sa définition est conservée en fin de document ; les fins de ligne et le front-matter sont conservés, mais un document modifié est réécrit en forme canonique.
 
 ### Écriture
 - **Éditeur de tableau visuel** (menu Format, barre de mise en forme, palette, `Cmd/Ctrl+Alt+Shift+T`) : une grille de cellules modifiables, ajout et suppression de lignes et de colonnes, alignement par colonne (gauche, centre, droite). Il s'ouvre sur le tableau Markdown sous le curseur (qu'il remplace, colonnes alignées, à « Appliquer ») ou en crée un nouveau
@@ -323,7 +324,7 @@ Les installateurs sont disponibles dans l'onglet [Releases](../../releases) du d
 - **macOS** : `MD.Reader-<version>-arm64.dmg` (Apple Silicon) ou `MD.Reader-<version>-x64.dmg` (Intel). Depuis la 1.11.0 : macOS 13 ou plus récent (sinon, garder la [1.10.0](https://github.com/vantaflow/md-reader/releases/tag/v1.10.0))
 - **Windows** : `MD.Reader.Setup.<version>.exe` (installateur NSIS)
 
-Dernière version : [v1.13.0](https://github.com/vantaflow/md-reader/releases/latest). L'application n'est pas signée par Apple : au premier lancement sur macOS, faites clic droit → **Ouvrir** (ou `xattr -dr com.apple.quarantine "/Applications/MD Reader.app"`).
+Dernière version : [v1.12.0](https://github.com/vantaflow/md-reader/releases/latest). L'application n'est pas signée par Apple : au premier lancement sur macOS, faites clic droit → **Ouvrir** (ou `xattr -dr com.apple.quarantine "/Applications/MD Reader.app"`).
 
 ### Pré-requis (build depuis les sources)
 
@@ -521,6 +522,8 @@ md-reader/
 ├── test/helpers.js             # Aide commune aux tests Electron (fenêtre invisible, check)
 ├── test/smoke.js               # Test de fumée end-to-end, sous Electron
 ├── test/smoke-lot1.js          # Réglages, menus, barre de mise en forme, préférences
+├── test/document-pages.test.js # Mode Document : découpage en pages, recherche et remplacement
+├── test/smoke-pages.js         # Mode Document : vraies pages comparées à l'aperçu, recherche, emoji
 ├── test/smoke-diagrammes.js    # Diagrammes en listes : rendus par le vrai Mermaid, éditeur manipulé
 ├── test/smoke-docx.js          # Export Word
 ├── test/smoke-focus.js         # Modes aperçu seul et éditeur sans distraction

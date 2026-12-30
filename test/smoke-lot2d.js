@@ -166,8 +166,9 @@ const poserDoc = (texte) => h.js(`(() => { window.mdr.editeur().setValue(${JSON.
   const lent = await mesure(2);
   const rapide = await mesure(9);
   check('Lecture — une vitesse plus élevée défile plus vite', rapide > lent * 2, `${lent} / ${rapide}`);
-  await h.js(`(() => { const l = window.mdr.lecture; l.lecture(); for (let i = 0; i < 20000 && l.enLecture(); i++) l.etape(250); return true; })()`);
-  check('Lecture — arrivé en bas, le défilement s’arrête seul', !(await h.js(`window.mdr.lecture.enLecture()`)) && await h.js(`(() => { const p = document.getElementById('preview'); return p.scrollHeight - p.clientHeight - p.scrollTop < 2; })()`));
+  // Arrêt et position se lisent d'un seul tenant : l'aperçu peut encore changer de hauteur juste après.
+  const arrivee = await h.jsonJs(`(() => { const l = window.mdr.lecture; l.lecture(); for (let i = 0; i < 20000 && l.enLecture(); i++) l.etape(250); const p = document.getElementById('preview'); return { enLecture: l.enLecture(), reste: p.scrollHeight - p.clientHeight - p.scrollTop }; })()`);
+  check('Lecture — arrivé en bas, le défilement s’arrête seul', !arrivee.enLecture && arrivee.reste < 2, JSON.stringify(arrivee));
 
   await pause(2900);
   check('Lecture — la barre se masque après un moment d’inactivité', !(await h.js(`window.mdr.lecture.barreVisible()`)));

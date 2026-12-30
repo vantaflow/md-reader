@@ -13,10 +13,15 @@ function assainirContenu(charge) {
   return { html, text };
 }
 
-// `clipboard` est injecté (celui d'Electron en production, un faux en test).
-function ecrireHtml(clipboard, charge) {
-  const contenu = assainirContenu(charge);
-  clipboard.write({ html: contenu.html, text: contenu.text });
+// `clipboard` et `ClipboardItem` sont injectés (ceux d'Electron en production, des faux en test).
+// Les types sont fixés ici, jamais repris de la demande : `text/uri-list`, par exemple, poserait de
+// vrais fichiers dans le presse-papiers.
+async function ecrireHtml({ clipboard, ClipboardItem }, charge) {
+  const { html, text } = assainirContenu(charge);
+  const contenu = {};
+  if (html.trim()) contenu['text/html'] = html;
+  if (text.trim()) contenu['text/plain'] = text;
+  await clipboard.write([new ClipboardItem(contenu)]);
   return true;
 }
 

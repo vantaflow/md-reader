@@ -3,7 +3,7 @@
 > Éditeur Markdown de bureau, multi-plateforme (macOS & Windows), avec aperçu en temps réel, export **PDF**, **HTML** & **Word**, coloration syntaxique, **KaTeX**, **Mermaid** et thème clair/sombre.
 
 ![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-blue)
-![Electron](https://img.shields.io/badge/Electron-32-47848F?logo=electron&logoColor=white)
+![Electron](https://img.shields.io/badge/Electron-45-47848F?logo=electron&logoColor=white)
 ![CodeMirror](https://img.shields.io/badge/CodeMirror-6-d30707)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Telemetry](https://img.shields.io/badge/télémétrie-aucune-brightgreen)
@@ -33,6 +33,10 @@ Construit avec [Electron](https://www.electronjs.org/) + [CodeMirror 6](https://
 ---
 
 ## 🆕 Nouveautés
+
+**Prochaine version — socle à jour**
+- **Electron 45** (au lieu de 32, qui ne recevait plus de correctifs de sécurité) et composants mis à jour. **macOS 13 ou plus récent** est désormais nécessaire
+- Les fenêtres « Ouvrir » repartent du dernier dossier utilisé
 
 **1.10.0 — édition façon Word**
 - **Mode Document** (`Cmd/Ctrl+Shift+M`) : on écrit directement dans une page A4 mise en forme, le fichier reste du Markdown
@@ -311,14 +315,14 @@ La liste complète est aussi dans **Aide → Raccourcis clavier**, générée de
 
 Les installateurs sont disponibles dans l'onglet [Releases](../../releases) du dépôt :
 
-- **macOS** : `MD.Reader-<version>-arm64.dmg` (Apple Silicon) ou `MD.Reader-<version>-x64.dmg` (Intel)
+- **macOS** : `MD.Reader-<version>-arm64.dmg` (Apple Silicon) ou `MD.Reader-<version>-x64.dmg` (Intel). Après la 1.10.0 : macOS 13 ou plus récent
 - **Windows** : `MD.Reader.Setup.<version>.exe` (installateur NSIS)
 
 Dernière version : [v1.10.0](https://github.com/vantaflow/md-reader/releases/latest). L'application n'est pas signée par Apple : au premier lancement sur macOS, faites clic droit → **Ouvrir** (ou `xattr -dr com.apple.quarantine "/Applications/MD Reader.app"`).
 
 ### Pré-requis (build depuis les sources)
 
-- [Node.js](https://nodejs.org/) **≥ 18** (recommandé 20 LTS)
+- [Node.js](https://nodejs.org/) **≥ 22.12** (recommandé 24 LTS)
 - [Git](https://git-scm.com/)
 - npm (inclus avec Node.js)
 
@@ -549,7 +553,9 @@ boîte d'impression système, pour que son sommaire porte lui aussi ses numéros
 |---|---|
 | `npm start` | Bundle le renderer + lance l'app en dev |
 | `npm run bundle` | Bundle `editor-src.js`, `markdown-src.js`, `docx-src.js`, `jszip-src.js` et `import-src.js` (dans `renderer/`) vers `editor-bundle.js`, `markdown-bundle.js`, `docx-bundle.js`, `jszip-bundle.js` et `import-bundle.js` (esbuild, minifié) |
-| `npm test` | Tests unitaires (moteur Markdown, chaîne PDF, empaquetage, réglages, mise en forme, menus, images, tableaux, reformatage, modèles, plan, navigation, rechercher/remplacer, export et partage, EPUB, import, historique, statistiques, mises à jour ; `node --test`, sans Electron) puis tests de fumée end-to-end sous Electron (`smoke`, `smoke-lot1`, `smoke-docx`, `smoke-focus`, `smoke-images`, `smoke-lot2a`, `smoke-lot2b`, `smoke-lot2c`, `smoke-lot2d`), tous sans fenêtre visible |
+| `npm test` | Tests unitaires (moteur Markdown, chaîne PDF, empaquetage, réglages, mise en forme, menus, images, tableaux, reformatage, modèles, plan, navigation, rechercher/remplacer, export et partage, EPUB, import, historique, statistiques, mises à jour ; `node --test`, sans Electron) puis tous les essais Electron, sans fenêtre visible |
+| `npm run test:unites` | Tests unitaires seuls |
+| `npm run test:essais -- smoke-lot1` | Un ou plusieurs essais Electron seuls (`test/smoke*.js` ; sans nom : tous). Un échec n'arrête pas les suivants |
 | `npm run build` | Build des installateurs pour la plateforme courante |
 | `npm run build:mac` | Build `.dmg` (arm64 + x64) |
 | `npm run build:win` | Build installateur NSIS |

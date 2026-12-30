@@ -45,8 +45,8 @@ function creerHarnais({ delaiMs = DELAI_MAX_MS } = {}) {
     for (const [canal, fn] of Object.entries({ ...parDefaut, ...stubs })) stub(canal, fn);
     win = new BrowserWindow({ show: false, webPreferences: { preload: path.join(racine, 'preload.js') } });
     // Les erreurs du renderer sont rapportées : un script cassé ne doit pas passer inaperçu.
-    win.webContents.on('console-message', (_e, niveau, message) => {
-      if (niveau >= 3) console.log('  [renderer] ' + message.slice(0, 300));
+    win.webContents.on('console-message', ({ level, message }) => {
+      if (level === 'error') console.log('  [renderer] ' + message.slice(0, 300));
     });
     await charger();
     return win;

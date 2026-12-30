@@ -57,7 +57,7 @@ app.whenReady().then(async () => {
     show: false,
     webPreferences: { preload: path.join(root, 'preload.js') },
   });
-  win.webContents.on('console-message', (_e, _lvl, message) => {
+  win.webContents.on('console-message', ({ message }) => {
     if (/Refused to|Content Security Policy/i.test(message)) cspViolations.push(message);
   });
 
@@ -1202,7 +1202,7 @@ app.whenReady().then(async () => {
   // console.error du processus principal (qui ne verrait que les propres
   // journaux d'Electron pour un handler IPC en échec, pas celui-ci).
   const messagesConsole = [];
-  const ecouteurConsole = (_e, _lvl, message) => messagesConsole.push(message);
+  const ecouteurConsole = ({ message }) => messagesConsole.push(message);
   win.webContents.on('console-message', ecouteurConsole);
   const resultatI4 = await win.webContents.executeJavaScript(`(async () => {
     window.newTab({ content: '# Origine 4\\n' });
@@ -1237,7 +1237,7 @@ app.whenReady().then(async () => {
   );
   const winWin32 = new BrowserWindow({ show: false, webPreferences: { preload: preloadWin32 } });
   const messagesWin32 = [];
-  winWin32.webContents.on('console-message', (_e, _lvl, message) => messagesWin32.push(message));
+  winWin32.webContents.on('console-message', ({ message }) => messagesWin32.push(message));
   winWin32.webContents.on('preload-error', (_e, p, error) => messagesWin32.push('preload-error: ' + p + ' ' + error.message));
   await winWin32.loadFile(path.join(root, 'renderer', 'index.html'));
   await new Promise((r) => setTimeout(r, 1000));
@@ -1297,7 +1297,7 @@ app.whenReady().then(async () => {
   // asynchrone qui rejette ne doit pas produire un rejet de promesse
   // invisible, il doit être journalisé.
   const messagesMinor3 = [];
-  const ecouteurMinor3 = (_e, _lvl, message) => messagesMinor3.push(message);
+  const ecouteurMinor3 = ({ message }) => messagesMinor3.push(message);
   win.webContents.on('console-message', ecouteurMinor3);
   const rejetInvisible = await win.webContents.executeJavaScript(`(async () => {
     let vu = false;

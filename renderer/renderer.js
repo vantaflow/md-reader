@@ -4,7 +4,10 @@
 const reglages = window.mdrSettings;
 
 // ---------- Mermaid ----------
-if (window.mermaid) mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'strict' });
+function configurerMermaid(sombre) {
+  if (window.mermaid) mermaid.initialize({ startOnLoad: false, theme: sombre ? 'dark' : 'default', securityLevel: 'strict' });
+}
+configurerMermaid(false);
 
 // ---------- Front-matter ----------
 function stripFrontMatter(md) {
@@ -470,7 +473,7 @@ function appliquerTheme() {
   document.getElementById('hljs-theme').href = t === 'dark'
     ? '../node_modules/highlight.js/styles/github-dark.min.css'
     : '../node_modules/highlight.js/styles/github.min.css';
-  if (window.mermaid) mermaid.initialize({ startOnLoad: false, theme: t === 'dark' ? 'dark' : 'default', securityLevel: 'strict' });
+  configurerMermaid(t === 'dark');
   if (editor) editor.setDark(t === 'dark');
   render();
 }

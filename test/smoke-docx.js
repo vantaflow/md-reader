@@ -229,6 +229,53 @@ Après le saut
   check('Word — saut de page : w:br w:type="page" entre « Avant » et « Après »', /Avant le saut(?:[\s\S]*?)<w:br w:type="page"\/>(?:[\s\S]*?)Après le saut/.test(xml));
   check('Word — mise en page A4 (11906 × 16838)', /<w:pgSz w:w="11906" w:h="16838"/.test(xml));
 
+  // ── Formules, diagrammes, format de page ──
+  const exporterDoc = async (contenu) => {
+    fs.rmSync(sortie, { force: true });
+    await h.js(`window.mdr.editeur().setValue(${JSON.stringify(contenu)}); true`);
+    await h.js(`window.mdr.exportDocx.exporter()`);
+    return decompresser(sortie, 'word/document.xml');
+  };
+  const DOC2 = [
+    'Soit $x_i^2$ dans le texte.', '', '$$\\int_0^1 \\frac{x^2}{\\sqrt{1+x}}\\,dx = \\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}$$', '',
+    '```mermaid', 'flowchart LR', '  A[Début] --> B{Choix ?}', '  B -->|oui| C[Fin]', '```', '',
+    '```mermaid', 'ceci n’est pas un diagramme', '```', '',
+    '| A | B |', '|---|---|', '| 1 | $y$ |', '', '![Large](large.png)',
+  ].join('\n');
+  const PAGES = { A4: 11906, paysage: 16838, A5: 8391, Letter: 12240 };
+  let x2 = await exporterDoc(DOC2);
+  if (process.env.MDR_DUMP) { fs.writeFileSync(process.env.MDR_DUMP + '.2.xml', x2); fs.copyFileSync(sortie, process.env.MDR_DUMP + '.2.docx'); }
+  check('Word — formule dans le texte : équation modifiable (m:oMath) entre les mots', /Soit (?:(?!<\/w:p>)[\s\S])*<m:oMath><m:sSubSup>(?:(?!<\/w:p>)[\s\S])*<\/m:oMath>(?:(?!<\/w:p>)[\s\S])*dans le texte/.test(x2));
+  check('Word — formule seule : centrée (m:oMathPara), intégrale, fraction, racine et matrice', /<m:oMathPara><m:oMathParaPr><m:jc m:val="center"\/><\/m:oMathParaPr><m:oMath><m:nary>[\s\S]*<m:f>[\s\S]*<m:rad>[\s\S]*<m:m>[\s\S]*<\/m:oMathPara>/.test(x2));
+  check('Word — le code TeX n’apparaît plus dans le document', !/\\frac|\\int/.test(x2));
+  check('Word — l’espace de noms des équations est déclaré', /xmlns:m="http:\/\/schemas\.openxmlformats\.org\/officeDocument\/2006\/math"/.test(x2));
+  check('Word — formule dans une cellule de tableau', /<w:tc>(?:(?!<\/w:tc>)[\s\S])*<m:oMath>(?:(?!<\/w:tc>)[\s\S])*y/.test(x2));
+  const dessins2 = () => (x2.match(/<w:drawing>[\s\S]*?<\/w:drawing>/g) || []);
+  check('Word — organigramme : une image, pas le repli « [schéma] »', dessins2().length === 2 && !/\[schéma\]/.test(x2), String(dessins2().length));
+  check('Word — diagramme au code invalide : son code reste lisible', /ceci n’est pas un diagramme/.test(x2));
+  const largeurs = () => ({ tableau: Number((/<w:tblW [^>]*w:w="(\d+)"/.exec(x2) || [])[1]), image: Number((/<wp:extent cx="(\d+)"/.exec(dessins2()[1] || '') || [])[1]) / EMU_PX });
+  const reglerPage = (format, paysage) => h.js(`window.mdr.reglages.set('pdfFormat', '${format}'); window.mdr.reglages.set('pdfPaysage', ${paysage}); true`);
+  for (const [nom, format, paysage] of [['A4', 'A4', false], ['paysage', 'A4', true], ['A5', 'A5', false], ['Letter', 'Letter', false]]) {
+    await reglerPage(format, paysage);
+    x2 = await exporterDoc(DOC2);
+    const attendu = PAGES[nom] - 2 * 1134;
+    const l = largeurs();
+    check(`Word — ${nom} : tableau et image large à la largeur utile`, l.tableau === attendu && Math.abs(l.image - attendu / 15) < 1.5, JSON.stringify({ ...l, attendu }));
+  }
+  await reglerPage('A4', false);
+  // Pixels du diagramme : fond blanc et traits, que l'application soit en thème sombre ou l'aperçu masqué.
+  const imageDiagramme = () => {
+    const rel = /r:embed="([^"]+)"/.exec(dessins2()[0])[1];
+    const cible = new RegExp(`Id="${rel}"[^>]*Target="([^"]+)"|Target="([^"]+)"[^>]*Id="${rel}"`).exec(decompresser(sortie, 'word/_rels/document.xml.rels'));
+    return lireEntree(sortie, 'word/' + (cible[1] || cible[2]));
+  };
+  const clair = imageDiagramme();
+  await h.js(`document.documentElement.dataset.theme = 'dark'; configurerMermaid(true); document.getElementById('preview').style.display = 'none'; true`);
+  x2 = await exporterDoc(DOC2);
+  check('Word — thème sombre et aperçu masqué : même diagramme, clair', dessins2().length === 2 && imageDiagramme().equals(clair));
+  check('Word — le thème sombre des diagrammes est rétabli pour l’aperçu', await h.js(`mermaid.mermaidAPI.getConfig().theme`) === 'dark');
+  await h.js(`document.documentElement.dataset.theme = 'light'; configurerMermaid(false); document.getElementById('preview').style.display = ''; true`);
+
   // Annulation du dialogue : rien n'est écrit, aucune erreur
   fs.rmSync(sortie);
   annule = true;

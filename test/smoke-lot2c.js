@@ -139,6 +139,33 @@ const commande = (id) => h.js(`window.commands.run(${JSON.stringify(id)})`);
   check('HTML riche — avec sélection, seule la sélection est copiée', html.includes('gras') && !html.includes('Rapport') && !/<table/.test(html));
   check('HTML riche — text/plain de la sélection : le Markdown de la sélection', texte === 'Texte avec **gras** et `code`.', JSON.stringify(texte));
 
+  // Formules et diagrammes : en images, avec leur texte de remplacement, lisibles par un logiciel de courrier.
+  const riche = ['# Mesures', '', 'La formule $x_i^2$ dans le texte.', '', '$$\\sum_{i=0}^n \\frac{x_i}{\\sqrt{2}} \\tag{7}$$', '',
+    '```mermaid', 'flowchart LR', '  A[Début] --> B{Choix ?}', '```', '', '```mermaid', 'pas un diagramme', '```', ''].join('\n');
+  await poserDoc(riche, 0, 0);
+  await commande('edition:copier-html-riche');
+  html = await htmlCopie((lu) => lu.includes('Mesures'));
+  if (process.env.MDR_DUMP) fs.writeFileSync(process.env.MDR_DUMP, html);
+  const copiees = [...html.matchAll(/<img [^>]*>/g)].map((m) => m[0]);
+  const attribut = (balise, nom) => (new RegExp(` ${nom}="([^"]*)"`).exec(balise) || [])[1] || '';
+  check('HTML riche — deux formules et un diagramme : trois images PNG', copiees.length === 3 && copiees.every((i) => attribut(i, 'src').startsWith('data:image/png;base64,')), String(copiees.length));
+  check('HTML riche — les formules gardent leur code en texte de remplacement', attribut(copiees[0] || '', 'alt') === 'x_i^2' && attribut(copiees[1] || '', 'alt').includes('\\frac{x_i}'), copiees.map((i) => attribut(i, 'alt')).join(' | '));
+  check('HTML riche — images aux dimensions d’affichage écrites', copiees.every((i) => Number(attribut(i, 'width')) > 5 && Number(attribut(i, 'height')) > 5), copiees.map((i) => attribut(i, 'width') + '×' + attribut(i, 'height')).join(' '));
+  check('HTML riche — formule dans la ligne : alignée sur le texte', /La formule <img [^>]*vertical-align:-\d+px[^>]*> dans le texte\./.test(html));
+  check('HTML riche — formule seule : centrée', /<p align="center"[^>]*text-align: ?center[^>]*>\s*<img /.test(html));
+  check('HTML riche — ni SVG, ni MathML, ni code du diagramme restants', !/<svg|<math|foreignObject|flowchart LR/i.test(html));
+  check('HTML riche — un diagramme au code invalide garde son code', html.includes('pas un diagramme'));
+  // Les images ne sont pas vides : on y compte les points sombres, à la résolution attendue.
+  const lus = await h.js(`Promise.all(${JSON.stringify(copiees.map((i) => attribut(i, 'src')))}.map(async (src) => {
+    const img = new Image(); img.src = src; await img.decode();
+    const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+    const d = x.getImageData(0, 0, c.width, c.height).data; let sombres = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] < 300) sombres += 1;
+    return { l: c.width, h: c.height, sombres, coin: d[0] };
+  }))`);
+  check('HTML riche — images dessinées, nettes et sur fond blanc', lus.every((l, i) => l.sombres > 30 && l.coin === 255 && l.l >= 2 * Number(attribut(copiees[i], 'width')) - 2), JSON.stringify(lus));
+
   // Front-matter exclu de la copie du document entier ; document vide : rien n'est copié.
   await clipboard.writeText('témoin');
   await poserDoc('');

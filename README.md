@@ -34,6 +34,10 @@ Construit avec [Electron](https://www.electronjs.org/) + [CodeMirror 6](https://
 
 ## 🆕 Nouveautés
 
+**1.12.0 — Word et courrier**
+- **Export Word** : les formules deviennent de vraies équations Word, modifiables ; les diagrammes Mermaid sont toujours exportés en image (les organigrammes étaient remplacés par « [schéma] ») ; tableaux et images prennent la largeur utile de la page choisie (A3 à A5, Letter, Legal, portrait ou paysage, marges réglées)
+- **Copie en HTML riche** : formules et diagrammes copiés en images pour Outlook, Teams et Word, avec leur code en texte de remplacement
+
 **1.11.0 — socle à jour**
 - **Electron 45** (au lieu de 32, qui ne recevait plus de correctifs de sécurité) et composants mis à jour. **macOS 13 ou plus récent** est désormais nécessaire
 - Les fenêtres « Ouvrir » repartent du dernier dossier utilisé
@@ -65,8 +69,6 @@ Construit avec [Electron](https://www.electronjs.org/) + [CodeMirror 6](https://
 - **Éditeur de diagrammes visuel pour tous les types Mermaid** : classes, états, Gantt, entités-relations, parcours utilisateur, camembert, frise chronologique, quadrant, mindmap (aujourd'hui : organigramme et séquence ; les autres types restent modifiables en code)
 - **Mode Document** : pagination exacte à l'écran (vraies pages au lieu d'un repère tous les 297 mm), recherche et remplacement dans la page, emoji rendus dans la page, alignement et retrait dans les listes et les cellules
 - **Import Word** : images extraites dans `images/` à l'enregistrement au lieu de rester intégrées
-- **Export Word** : formules KaTeX en équations Word, diagrammes Mermaid en images, largeur des tableaux adaptée à tous les formats de page
-- **Copie en HTML riche** : diagrammes et formules convertis en images pour Outlook, Teams et Word
 - **Application signée et notariée** (macOS et Windows) pour supprimer l'avertissement au premier lancement, avec installation de la mise à jour en un clic
 
 **Pistes à l'étude**
@@ -121,7 +123,7 @@ Un second mode d'édition, à côté du mode code : le document s'édite **direc
 - **Tableaux** : ajouter / supprimer lignes et colonnes, alignement de colonne, ligne d'en-tête, menu contextuel (clic droit), `Tab` pour passer à la cellule suivante. La **fusion de cellules n'existe pas** : le Markdown ne sait pas la représenter, l'entrée du menu est affichée désactivée avec cette explication.
 - **Éditeur de diagramme visuel** (Mermaid, sans code) : modale ouverte depuis Insertion, menu Format, palette, barre d'outils du mode code, **double-clic sur un diagramme** de l'aperçu ou de la page. Organigramme : nœuds (rectangle, arrondi, losange, cercle), texte, liens (flèche, trait, pointillé, épais) avec texte, direction TB / LR / BT / RL, déplacement sur le canevas, liaison par glisser depuis la poignée, par *Maj+clic* ou par le bouton « Relier », aperçu Mermaid en direct. Séquence : participants et messages en liste. Les positions sont mémorisées dans un commentaire `%% mdr:pos`. Un diagramme non reconnu (sous-graphes, styles, notes, boucles…) s'ouvre **en lecture seule** avec un message et n'est jamais réécrit.
 - **Raccourcis** : `Cmd/Ctrl+B / I / U`, `Cmd/Ctrl+K` (lien), `Cmd/Ctrl+Alt+1..3` (titres), listes `Cmd/Ctrl+Maj+7/8/9`, `Cmd/Ctrl+Entrée` (saut de page), `Cmd/Ctrl+Z` et `Cmd/Ctrl+Maj+Z` ; le menu Édition > Annuler / Rétablir utilise le même historique.
-- **Limites connues** : pas de fusion de cellules ; l'alignement et le retrait ne s'appliquent pas aux éléments de liste ni aux cellules ; les pages sont indiquées par un trait tous les 297 mm (pas de pagination exacte à l'écran, l'aperçu A4 et le PDF restent la référence) ; pas de recherche dans le document en mode Document (utiliser le mode code) ; les emoji `:nom:` restent du texte dans la page ; un lien de référence `[x][ref]` est converti en lien direct, sa définition est conservée en fin de document ; les fins de ligne et le front-matter sont conservés, mais un document modifié est réécrit en forme canonique ; la largeur des tableaux de l'export Word suppose une page A4.
+- **Limites connues** : pas de fusion de cellules ; l'alignement et le retrait ne s'appliquent pas aux éléments de liste ni aux cellules ; les pages sont indiquées par un trait tous les 297 mm (pas de pagination exacte à l'écran, l'aperçu A4 et le PDF restent la référence) ; pas de recherche dans le document en mode Document (utiliser le mode code) ; les emoji `:nom:` restent du texte dans la page ; un lien de référence `[x][ref]` est converti en lien direct, sa définition est conservée en fin de document ; les fins de ligne et le front-matter sont conservés, mais un document modifié est réécrit en forme canonique.
 
 ### Écriture
 - **Éditeur de tableau visuel** (menu Format, barre de mise en forme, palette, `Cmd/Ctrl+Alt+Shift+T`) : une grille de cellules modifiables, ajout et suppression de lignes et de colonnes, alignement par colonne (gauche, centre, droite). Il s'ouvre sur le tableau Markdown sous le curseur (qu'il remplace, colonnes alignées, à « Appliquer ») ou en crée un nouveau
@@ -143,7 +145,7 @@ Un second mode d'édition, à côté du mode code : le document s'édite **direc
 ### Export et partage
 - **Thèmes d'export PDF et HTML** : *Sobre* (sans empattement, filets fins), *Rapport* (titres colorés, en-têtes de tableau pleins avec bandes, marges latérales de 12 mm) et *Académique* (serif, texte justifié avec césure, titres numérotés 1, 1.1, 1.1.1, retrait de première ligne, tableaux à trois filets, marges de 20 mm). Le thème se choisit dans la modale d'export PDF, dans une petite liste à l'export HTML, et son défaut se règle dans **Réglages → Export PDF**. Ces règles n'existent que dans les documents exportés : l'aperçu et l'application ne changent pas
 - **CSS personnalisé** (Réglages → Export PDF) : un texte libre, 20 000 caractères au plus, inséré dans l'export **après** le thème (il a donc le dernier mot) ; toute balise (`</style>`, `<script>`, commentaires HTML) et toute règle `@import` en sont retirées avant l'insertion
-- **Copier en HTML riche** (menu Édition, palette, `Cmd/Ctrl+Alt+Shift+C`) : la sélection (ou le document entier, sans son front-matter, quand rien n'est sélectionné) est rendue en HTML aux **styles en ligne** — titres, tableaux avec bordures et `border="1"`, code, citations, liens, images en data URI — et posée dans le presse-papiers avec `text/html` et `text/plain` (le Markdown source). Les clients de courrier ignorent les feuilles de style, d'où les styles en ligne. **Limite** : le collage réel dans Outlook, Teams ou Word n'a pas été testé (les tests relisent le contenu du presse-papiers système, pas le résultat dans ces applications) ; les diagrammes Mermaid et les formules KaTeX ne sont pas convertis en images pour la copie
+- **Copier en HTML riche** (menu Édition, palette, `Cmd/Ctrl+Alt+Shift+C`) : la sélection (ou le document entier, sans son front-matter, quand rien n'est sélectionné) est rendue en HTML aux **styles en ligne** — titres, tableaux avec bordures et `border="1"`, code, citations, liens, images en data URI, **formules et diagrammes en images PNG** sur fond blanc — et posée dans le presse-papiers avec `text/html` et `text/plain` (le Markdown source). Les clients de courrier ignorent les feuilles de style, d'où les styles en ligne. **Limite** : le collage réel dans Outlook, Teams ou Word n'a pas été testé (les tests relisent le contenu du presse-papiers système, pas le résultat dans ces applications)
 - **Export EPUB 3** (menu Fichier → « Exporter en EPUB… », palette) : une archive conforme à la norme (fichier `mimetype` en premier et non compressé, `META-INF/container.xml`, `content.opf` avec titre, auteur et langue lus du front-matter — `title`, `author`, `lang` —, `nav.xhtml` pour la table des matières, **un chapitre par titre 1**, feuille de style, images rangées dans `OEBPS/images`). Le HTML rendu est converti en XHTML valide (balises vides auto-fermées, entités, scripts et gestionnaires retirés) ; un lien interne vers un autre chapitre est réécrit vers son fichier. Les images locales et intégrées sont incluses ; une image distante (http) est remplacée par son texte alternatif ; les diagrammes Mermaid sont inclus en SVG (certaines liseuses n'affichent pas le texte des diagrammes). Les tests vérifient l'archive et la validité XML (DOMParser) ; l'ouverture dans une liseuse réelle n'a pas été testée
 - **Diaporama** (menu Affichage → « Diaporama », palette, `F5`) : une ligne qui ne contient que `---` sépare deux slides (sauf dans le front-matter, dans un bloc de code, et sous une ligne de texte où elle reste un titre de niveau 2 — laissez une ligne vide avant `---` pour séparer). Vue plein écran avec le rendu Markdown de la slide ; `→` `↓` `Espace` `PageDown` `Entrée` : suivante ; `←` `↑` `PageUp` : précédente ; `Début` / `Fin` ; `G` : aperçu en vignettes (un clic saute à la slide) ; `Échap` : sortir ; le numéro `3 / 12` s'affiche en bas à droite
 - **Export PDF des slides** (menu Fichier → « Exporter les slides en PDF… », palette) : une slide par page, en paysage 16:9 (13,333 × 7,5 pouces, sans marge ni numéro de page système), par le chemin d'export PDF existant avec une taille de page sur mesure ; une slide plus haute que la page est coupée (jamais de page supplémentaire)
@@ -193,7 +195,7 @@ Un second mode d'édition, à côté du mode code : le document s'édite **direc
 - **Pagination soignée** : jamais de titre orphelin en bas de page, ni de tableau, bloc de code, formule ou diagramme coupé en deux
 - **Options mémorisées** d'un export à l'autre
 - **Impression directe** (`Cmd/Ctrl+P`) vers l'imprimante système
-- **Export Word (.docx)** : titres, paragraphes, gras / italique / code / liens, listes imbriquées, tableaux, images (locales ou intégrées), blocs de code, citations et filets ; menu Fichier ou palette « Exporter en Word (.docx) »
+- **Export Word (.docx)** : titres, paragraphes, gras / italique / code / liens, listes imbriquées, tableaux et images à la largeur utile de la page, images locales ou intégrées, **formules en équations Word modifiables**, **diagrammes Mermaid en images** (en thème clair, même si l'aperçu est masqué ou sombre), blocs de code, citations et filets ; menu Fichier ou palette « Exporter en Word (.docx) »
 - **Export HTML** autonome : styles **et images** embarqués (data URI), le fichier reste lisible une fois envoyé à quelqu'un d'autre
 - **Export par lot** : un dossier entier converti en PDF, un fichier à la fois, chaque PDF écrit à côté de son source. L'export refuse de démarrer si un onglet porte des modifications non enregistrées, pour ne jamais produire un PDF divergent de ce qui est affiché. Le message final compte les PDF écrits, ceux qui remplaçaient un PDF existant, et signale en conflit tout fichier dont le PDF cible était déjà pris par un autre (par exemple `note.md` et `note.markdown` visant le même `note.pdf` : le fichier gardé est celui qui vient en premier dans l'ordre alphabétique — ici `note.markdown` avant `note.md` — l'autre est ignoré et compté en conflit). Sa progression s'affiche dans la barre d'outils et dans une notification dédiée qui reste visible même en mode focus
 - Les exports reprennent l'aperçu tel quel — KaTeX déjà composé, diagrammes déjà rendus en SVG
@@ -319,7 +321,7 @@ Les installateurs sont disponibles dans l'onglet [Releases](../../releases) du d
 - **macOS** : `MD.Reader-<version>-arm64.dmg` (Apple Silicon) ou `MD.Reader-<version>-x64.dmg` (Intel). Depuis la 1.11.0 : macOS 13 ou plus récent (sinon, garder la [1.10.0](https://github.com/vantaflow/md-reader/releases/tag/v1.10.0))
 - **Windows** : `MD.Reader.Setup.<version>.exe` (installateur NSIS)
 
-Dernière version : [v1.11.0](https://github.com/vantaflow/md-reader/releases/latest). L'application n'est pas signée par Apple : au premier lancement sur macOS, faites clic droit → **Ouvrir** (ou `xattr -dr com.apple.quarantine "/Applications/MD Reader.app"`).
+Dernière version : [v1.12.0](https://github.com/vantaflow/md-reader/releases/latest). L'application n'est pas signée par Apple : au premier lancement sur macOS, faites clic droit → **Ouvrir** (ou `xattr -dr com.apple.quarantine "/Applications/MD Reader.app"`).
 
 ### Pré-requis (build depuis les sources)
 
@@ -436,6 +438,7 @@ md-reader/
 │   │   ├── snippets.js         #   snippets : assainissement, ajout, suppression
 │   │   ├── themes-export.js    #   thèmes d'export PDF/HTML et nettoyage du CSS personnalisé
 │   │   ├── html-riche.js       #   HTML aux styles en ligne pour « Copier en HTML riche »
+│   │   ├── omml.js             #   formules KaTeX (MathML) vers équations Word (OMML)
 │   │   ├── epub.js             #   construction de l'archive EPUB 3 (XHTML, OPF, nav)
 │   │   ├── diaporama.js        #   découpage en slides et options PDF 16:9
 │   │   ├── import.js           #   nettoyage du HTML importé, conversion turndown
@@ -457,7 +460,8 @@ md-reader/
 │   │   ├── favoris.js          #   fichiers épinglés
 │   │   ├── tags.js             #   filtre par tags dans l'onglet Fichiers
 │   │   ├── remplacer.js        #   rechercher/remplacer dans le dossier, aperçu et application
-│   │   ├── rendu.js            #   rendu détaché partagé (copie HTML riche, EPUB, diaporama, 1.9.0)
+│   │   ├── rendu.js            #   rendu détaché partagé (copie HTML riche, EPUB, diaporama, export Word)
+│   │   ├── rendu-images.js     #   diagrammes et formules en images (copie HTML riche, export Word)
 │   │   ├── copier-html.js      #   Copier en HTML riche
 │   │   ├── export-epub.js      #   Export EPUB
 │   │   ├── diaporama.js        #   Diaporama plein écran et export PDF des slides
@@ -495,6 +499,7 @@ md-reader/
 ├── test/images.test.js         # Images collées : noms, collisions, écriture bornée
 ├── test/tableau.test.js        # Tableaux GFM
 ├── test/export-partage.test.js # Thèmes d'export, CSS personnalisé, HTML riche, presse-papiers
+├── test/omml.test.js           # Formules : vraies sorties de KaTeX converties en équations Word
 ├── test/import.test.js         # Import : nettoyage du HTML hostile, conversion, lecture bornée
 ├── test/epub-diaporama.test.js # EPUB (archive, XHTML), diaporama (découpage, HTML et options PDF)
 ├── test/reformat.test.js       # Reformatage Markdown

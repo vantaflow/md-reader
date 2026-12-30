@@ -1,5 +1,6 @@
 // « Copier en HTML riche » : la sélection (ou le document entier sans sélection)
-// est rendue en HTML aux styles en ligne (renderer/lib/html-riche.js) et posée
+// est rendue en HTML aux styles en ligne (renderer/lib/html-riche.js), diagrammes
+// et formules en images (features/rendu-images.js), et posée
 // dans le presse-papiers avec text/html ET text/plain (le Markdown source), via
 // l'IPC `presse-papiers:ecrire-html`. Commande `edition:copier-html-riche`.
 (() => {
@@ -19,6 +20,8 @@
     if (!texte.trim()) return null;
     const racine = window.mdr.rendu.rendreMarkdown(texte);
     await window.mdr.rendu.imagesEnDataUri(racine);
+    await window.mdr.renduImages.diagrammesEnPng(racine);
+    await window.mdr.renduImages.formulesEnPng(racine);
     return { html: window.mdrHtmlRiche.versHtmlRiche(racine.innerHTML), text: texte, selection };
   }
 

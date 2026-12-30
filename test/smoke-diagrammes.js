@@ -8,7 +8,7 @@ const DIFFICILE = 'Été : "l’an" [2027]; (n° #1) {a} | b';
 
 (async () => {
   await h.demarrer();
-  await h.js(`window.mdr.onglets.ouvrir({ path: '/tmp/d.md', content: 'Texte\\n' }); true`);
+  await h.js(String.raw`window.mdr.onglets.ouvrir({ path: '/tmp/d.md', content: 'Texte\n' }); true`);
   const code = () => h.js('document.getElementById("dg-code").textContent');
   const clic = (sel) => h.js(`document.querySelector(${JSON.stringify(sel)}).click(); true`);
   const saisir = (sel, valeur, evenement = 'input') => h.js(`(() => { const c = document.querySelector(${JSON.stringify(sel)}); c.focus(); c.value = ${JSON.stringify(valeur)}; c.dispatchEvent(new Event('${evenement}', { bubbles: true })); return true; })()`);
@@ -21,7 +21,7 @@ const DIFFICILE = 'Été : "l’an" [2027]; (n° #1) {a} | b';
   const attendreCode = (convient) => h.jusqua(code, convient);
 
   // ── Le vrai Mermaid accepte et dessine ce que l'éditeur écrit ──
-  const rendus = await h.js(`(async () => {
+  const rendus = await h.js(String.raw`(async () => {
     const ML = window.mdrMermaidListes; const sortie = [];
     for (const t of ML.TYPES) {
       for (const cas of ['exemple', 'textes difficiles', 'mots réservés']) {
@@ -36,7 +36,7 @@ const DIFFICILE = 'Été : "l’an" [2027]; (n° #1) {a} | b';
           const { svg } = await window.mermaid.render('essai-' + t.id + sortie.length, source);
           const zone = document.createElement('div'); zone.innerHTML = svg;
           for (const s of zone.querySelectorAll('style')) s.remove();
-          sortie.push({ type: t.id, cas, ok: !/Syntax error/.test(svg), texte: zone.textContent.replace(/\\s+/g, ' '), source });
+          sortie.push({ type: t.id, cas, ok: !/Syntax error/.test(svg), texte: zone.textContent.replace(/\s+/g, ' '), source });
         } catch (e) { sortie.push({ type: t.id, cas, ok: false, texte: String(e.message || e).slice(0, 300), source }); }
       }
     }

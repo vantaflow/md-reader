@@ -579,7 +579,7 @@
     menuTableau: (x, y) => ouvrirMenu(x, y, entreesTableau()),
     fermerMenu,
     page: () => page,
-    paginer: () => paginateur && paginateur.paginer(),
+    paginer: () => paginateur?.paginer(),
   };
   void MV;
   void SD;

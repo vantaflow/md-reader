@@ -23,7 +23,7 @@ const LONG = ['# Rapport', '', ...Array.from({ length: 14 }, (_, i) => [`## Part
   await paginer();
 
   // ── Rien ne tombe entre deux feuilles ──
-  const etatPages = () => h.jsonJs(`(() => {
+  const etatPages = () => h.jsonJs(String.raw`(() => {
     const feuilles = [...document.querySelectorAll('.doc-feuille')].map((f) => f.getBoundingClientRect());
     const zoom = document.getElementById('document-page').getBoundingClientRect().width / document.getElementById('document-page').offsetWidth;
     const mm = zoom * 96 / 25.4; const r = window.mdr.reglages;
@@ -33,7 +33,7 @@ const LONG = ['# Rapport', '', ...Array.from({ length: 14 }, (_, i) => [`## Part
       const c = b.getBoundingClientRect(); if (!c.height) continue;
       const k = feuilles.findIndex((f) => c.top >= f.top + r.get('margeA4Haut') * mm - 1.5 && c.bottom <= f.bottom - r.get('margeA4Bas') * mm + 1.5);
       if (k < 0) { dehors += 1; continue; }
-      if (debuts[k] === null) { debuts[k] = b.textContent.replace(/\\s+/g, '').slice(0, 40); const ecart = (c.top - feuilles[k].top) / zoom - r.get('margeA4Haut') * 96 / 25.4; if (ecart > 60) hautMal += 1; }
+      if (debuts[k] === null) { debuts[k] = b.textContent.replace(/\s+/g, '').slice(0, 40); const ecart = (c.top - feuilles[k].top) / zoom - r.get('margeA4Haut') * 96 / 25.4; if (ecart > 60) hautMal += 1; }
     }
     return { n: feuilles.length, dehors, hautMal, debuts, info: document.getElementById('document-pages').textContent, numero: document.querySelector('.doc-numero').textContent };
   })()`);
@@ -41,14 +41,14 @@ const LONG = ['# Rapport', '', ...Array.from({ length: 14 }, (_, i) => [`## Part
   check('Pages — plusieurs vraies feuilles, comptées et numérotées', e.n > 5 && e.info === `${e.n} pages` && e.numero === `1 / ${e.n}`, JSON.stringify(e));
   check('Pages — aucun bloc, élément de liste ou ligne de tableau entre deux feuilles', e.dehors === 0, JSON.stringify(e));
   check('Pages — chaque page commence en haut de sa feuille', e.hautMal === 0, JSON.stringify(e));
-  const apercu = await h.jsonJs(`[...document.querySelectorAll('#preview .a4-page .a4-contenu')].map((c) => { let p = c.firstElementChild; if (p.matches('.page-break')) p = p.nextElementSibling; if (p.matches('ul, ol')) p = p.children[0]; if (p.matches('table')) p = p.rows[0]; return p.textContent.replace(/\\s+/g, '').slice(0, 40); })`);
+  const apercu = await h.jsonJs(String.raw`[...document.querySelectorAll('#preview .a4-page .a4-contenu')].map((c) => { let p = c.firstElementChild; if (p.matches('.page-break')) p = p.nextElementSibling; if (p.matches('ul, ol')) p = p.children[0]; if (p.matches('table')) p = p.rows[0]; return p.textContent.replace(/\s+/g, '').slice(0, 40); })`);
   check('Pages — mêmes coupures que l’aperçu en feuilles', JSON.stringify(apercu) === JSON.stringify(e.debuts), '\nécran  ' + JSON.stringify(e.debuts) + '\naperçu ' + JSON.stringify(apercu));
   check('Pages — l’en-tête du tableau est répété sur la page suivante', await h.js('document.querySelectorAll(".pm-doc tr.pm-entete-repete").length') >= 1 && await h.js('document.querySelector(".pm-doc tr.pm-entete-repete").textContent') === 'NomValeur');
   check('Pages — le document n’est pas modifié par la mise en pages', await h.js('window.mdr.document.controleur().modifie()') === false && await h.js('window.mdr.editeur().getValue()') === LONG);
 
   // ── Mêmes hauteurs que l'aperçu, bloc par bloc : sans quoi les coupures s'écarteraient ──
   const VARIE = ['# Titre', '', phrase, '', `> ${phrase}`, '>', '> Suite', '', '> [!NOTE]', `> ${phrase}`, '', '```js', 'const a = 1;', 'const b = 2;', '```', '', '- [ ] tâche', '- [x] faite', '',
-    '1. un', '2. deux', '   - imbriqué', '3. trois', '', '- espacé', '', '- aussi', '', '$$\\frac{a}{b}$$', '', 'Texte $x^2$, `code`, **gras**.', '', '---', '', '| a | b |', '|---|:-:|', '| **x** | `y` |', '', '### Sous-titre', '', phrase, ''].join('\n');
+    '1. un', '2. deux', '   - imbriqué', '3. trois', '', '- espacé', '', '- aussi', '', String.raw`$$\frac{a}{b}$$`, '', 'Texte $x^2$, `code`, **gras**.', '', '---', '', '| a | b |', '|---|:-:|', '| **x** | `y` |', '', '### Sous-titre', '', phrase, ''].join('\n');
   await h.js(`window.mdr.editeur().setValue(${JSON.stringify(VARIE)}); true`);
   await paginer();
   const hauteursBlocs = () => h.jsonJs(`(() => { const mesurer = (racine, zoom) => [...racine].filter((b) => !b.matches('.pm-espace')).map((b) => [b.tagName, Math.round(b.getBoundingClientRect().height / zoom)]);
@@ -96,9 +96,9 @@ const LONG = ['# Rapport', '', ...Array.from({ length: 14 }, (_, i) => [`## Part
   check('Recherche — précédent revient à la dernière, amenée à l’écran', await compte() === '5 / 5' && await h.js('(() => { const a = document.querySelector(".trouve.courant").getBoundingClientRect(); const z = document.getElementById("document-zone").getBoundingClientRect(); return a.top >= z.top && a.bottom <= z.bottom; })()'), await compte());
   check('Recherche — la barre garde le clavier', await h.js('document.activeElement.id') === 'rd-texte');
   await cocher('rd-casse');
-  check('Recherche — respecter la casse', /\/ 4$/.test(await compte()), await compte());
+  check('Recherche — respecter la casse', (await compte()).endsWith('/ 4'), await compte());
   await cocher('rd-mot');
-  check('Recherche — mot entier', /\/ 3$/.test(await compte()), await compte());
+  check('Recherche — mot entier', (await compte()).endsWith('/ 3'), await compte());
   await cocher('rd-casse'); await cocher('rd-mot');
   await ecrire('rd-par', 'chaton');
   await ecrire('rd-texte', 'chat');

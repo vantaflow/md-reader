@@ -78,7 +78,7 @@
   // Signe porté par un nœud, à travers les groupes à un seul élément : ∑ dans <mrow><mo>∑</mo></mrow>.
   function signe(e) {
     const el = e.nom === 'mo' ? null : deplier([e]);
-    if (el && el.length === 1 && el[0] !== e) return signe(el[0]);
+    if (el?.length === 1 && el[0] !== e) return signe(el[0]);
     return e.nom === 'mo' ? texteDe(e).trim() : null;
   }
 
@@ -103,9 +103,9 @@
     let i = debut;
     for (; i < noeuds.length; i += 1) {
       const s = signe(SCRIPTS.has(noeuds[i].nom) ? elements(noeuds[i])[0] || noeuds[i] : noeuds[i]);
+      if (profondeur === 0 && (FERMANTS.has(s) || RELATIONS.has(s))) break;
       if (OUVRANTS.has(s)) profondeur += 1;
-      else if (FERMANTS.has(s)) { if (profondeur === 0) break; profondeur -= 1; }
-      else if (profondeur === 0 && RELATIONS.has(s)) break;
+      if (FERMANTS.has(s)) profondeur -= 1;
     }
     return i;
   }
@@ -128,16 +128,18 @@
   function suite(bruts, ctx) {
     const noeuds = deplier(bruts);
     const sortie = [];
-    for (let i = 0; i < noeuds.length; i += 1) {
+    let i = 0;
+    while (i < noeuds.length) {
       const e = noeuds[i];
       if (estNaire(e)) {
         const fin = finDuTerme(noeuds, i + 1);
         sortie.push(naire(e, noeuds.slice(i + 1, fin), ctx));
-        i = fin - 1;
+        i = fin;
       } else {
         sortie.push(...noeud(e, ctx));
         const suivant = noeuds[i + 1];
         if (suivant && finitParApplication(e) && !OUVRANTS.has(signe(suivant)) && !estDelimite(suivant)) sortie.push(run(ESPACE_FINE));
+        i += 1;
       }
     }
     return sortie;
@@ -167,7 +169,7 @@
     const enBas = e.nom === 'munder';
     const contenu = () => arg('m:e', suite([base], ctx));
     if ((e.attrs.accent === 'true' || e.attrs.accentunder === 'true') && BARRES.has(s)) return n('m:bar', [n('m:barPr', [val('m:pos', enBas ? 'bot' : 'top')]), contenu()]);
-    const etire = dessus.attrs && dessus.attrs.stretchy === 'true';
+    const etire = dessus.attrs?.stretchy === 'true';
     if (!enBas && e.attrs.accent === 'true' && ACCENTS[s]) return n('m:acc', [n('m:accPr', [val('m:chr', ACCENTS[s])]), contenu()]);
     if (!enBas && e.attrs.accent === 'true' && s === '→' && !etire) return n('m:acc', [n('m:accPr', [val('m:chr', ACCENTS['⃗'])]), contenu()]);
     if (!etire) return null;
@@ -194,21 +196,22 @@
   }
 
   function encadre(e, ctx) {
-    const notations = (e.attrs.notation || 'box').split(/\s+/);
+    const notations = new Set((e.attrs.notation || 'box').split(/\s+/));
     const traits = [];
-    if (!notations.includes('box')) for (const cote of ['Top', 'Bot', 'Left', 'Right']) traits.push(val(`m:hide${cote}`, '1'));
-    if (notations.includes('horizontalstrike')) traits.push(val('m:strikeH', '1'));
-    if (notations.includes('updiagonalstrike')) traits.push(val('m:strikeBLTR', '1'));
-    if (notations.includes('downdiagonalstrike')) traits.push(val('m:strikeTLBR', '1'));
+    if (!notations.has('box')) for (const cote of ['Top', 'Bot', 'Left', 'Right']) traits.push(val(`m:hide${cote}`, '1'));
+    if (notations.has('horizontalstrike')) traits.push(val('m:strikeH', '1'));
+    if (notations.has('updiagonalstrike')) traits.push(val('m:strikeBLTR', '1'));
+    if (notations.has('downdiagonalstrike')) traits.push(val('m:strikeTLBR', '1'));
     return n('m:borderBox', [...(traits.length ? [n('m:borderBoxPr', traits)] : []), arg('m:e', suite(elements(e), ctx))]);
   }
 
   function espace(e) {
     if (e.attrs.linebreak === 'newline') return [n('m:r', [n('w:br')])];
-    const largeur = parseFloat(e.attrs.width) || 0;
+    const largeur = Number.parseFloat(e.attrs.width) || 0;
     if (largeur <= 0) return [];
     if (largeur >= 1) return [run('\u2003'.repeat(Math.min(4, Math.round(largeur))))];
-    return [run(largeur >= 0.5 ? '\u2002' : largeur > 0.2 ? '\u2005' : ESPACE_FINE)];
+    if (largeur >= 0.5) return [run('\u2002')];
+    return [run(largeur > 0.2 ? '\u2005' : ESPACE_FINE)];
   }
 
   function couleurDe(c, defaut) {
@@ -252,10 +255,10 @@
     return n('m:oMathPara', [n('m:oMathParaPr', [val('m:jc', 'center')]), oMath]);
   }
 
-  const echapper = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const echapper = (t) => String(t).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   function versXml(x) {
     if (x.texte !== undefined) return echapper(x.texte);
-    const attrs = Object.entries(x.attrs).map(([k, v]) => ` ${k}="${echapper(v).replace(/"/g, '&quot;')}"`).join('');
+    const attrs = Object.entries(x.attrs).map(([k, v]) => ` ${k}="${echapper(v).replaceAll('"', '&quot;')}"`).join('');
     return x.enfants.length ? `<${x.nom}${attrs}>${x.enfants.map(versXml).join('')}</${x.nom}>` : `<${x.nom}${attrs}/>`;
   }
 

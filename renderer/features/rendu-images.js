@@ -118,12 +118,13 @@
     if (!feuille) feuille = lireFeuille().catch((e) => { feuille = null; throw e; });
     const { regles, polices, integrees } = await feuille;
     const familles = new Set([noeud, ...noeud.querySelectorAll('*')].map((e) => getComputedStyle(e).fontFamily.split(',')[0].replace(/["']/g, '').trim()));
-    const css = [];
-    for (const famille of familles) {
-      if (!polices.has(famille)) continue;
-      if (!integrees.has(famille)) integrees.set(famille, (await Promise.all(polices.get(famille).map(integrer))).join(''));
-      css.push(integrees.get(famille));
-    }
+    const css = await Promise.all([...familles].filter((f) => polices.has(f)).map((famille) => {
+      if (!integrees.has(famille)) {
+        const lue = Promise.all(polices.get(famille).map(integrer)).then((r) => r.join(''));
+        integrees.set(famille, lue.catch((e) => { integrees.delete(famille); throw e; }));
+      }
+      return integrees.get(famille);
+    }));
     return css.join('') + regles;
   }
 
@@ -167,7 +168,7 @@
       if (!bloc) { katex.replaceWith(image); continue; }
       // Seule dans son paragraphe : c'est lui qui la centre, Outlook ignorant `display:block`.
       const p = bloc.parentElement;
-      const seule = p && p.tagName === 'P' && [...p.childNodes].every((x) => x === bloc || !x.textContent.trim());
+      const seule = p?.tagName === 'P' && [...p.childNodes].every((x) => x === bloc || !x.textContent.trim());
       if (seule) { p.setAttribute('align', 'center'); p.style.textAlign = 'center'; bloc.replaceWith(image); continue; }
       const centre = document.createElement('div');
       centre.setAttribute('align', 'center');

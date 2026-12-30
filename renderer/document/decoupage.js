@@ -15,6 +15,14 @@
 const GARDE_PX = 3;
 const TOLERANCE_PX = 1;
 
+// L'unité `i` ne tient pas : elle part sur la page suivante, avec les titres juste au-dessus de son bloc. Le
+// premier titre de la page y reste : une page ne se vide jamais.
+function remonterTitres(unites, debut, i) {
+  let coupe = i;
+  while (unites[i].premier && coupe - 1 > debut && unites[coupe - 1].type === 'titre') coupe -= 1;
+  return coupe;
+}
+
 // Pages : { debut, fin, entete, contenu, longue } ; `fin` est exclue, `contenu` est la hauteur occupée.
 export function decouper(unites, { utile }) {
   const pages = [];
@@ -37,10 +45,8 @@ export function decouper(unites, { utile }) {
       fermer(i + 1, true); // seul et trop haut : une feuille allongée
       i += 1;
     } else {
-      let coupe = i;
-      if (unites[i].premier) while (coupe - 1 > debut && unites[coupe - 1].type === 'titre') coupe -= 1;
-      fermer(coupe);
-      i = coupe;
+      i = remonterTitres(unites, debut, i);
+      fermer(i);
     }
   }
   // Un document vide a une page ; un saut de page final en ouvre une.

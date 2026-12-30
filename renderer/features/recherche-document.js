@@ -1,7 +1,12 @@
 // Rechercher et remplacer dans la page du mode Document (Cmd/Ctrl+F). En mode code, l'éditeur garde sa propre
 // recherche. La recherche elle-même est dans renderer/document/recherche.js.
 (() => {
-  const el = (tag, classe, texte) => { const e = document.createElement(tag); if (classe) e.className = classe; if (texte !== undefined) e.textContent = texte; return e; };
+  function el(tag, classe, texte) {
+    const e = document.createElement(tag);
+    if (classe) e.className = classe;
+    if (texte !== undefined) e.textContent = texte;
+    return e;
+  }
   const doc = () => window.mdr.document;
   const recherche = () => doc().controleur().recherche;
 
@@ -26,9 +31,10 @@
   }
 
   const afficher = ({ total, courante }) => {
-    const vide = !refs.texte.value;
-    refs.compte.textContent = vide ? '' : total ? `${courante} / ${total}` : 'Aucun résultat';
-    refs.compte.classList.toggle('vide', !vide && !total);
+    const sansResultat = !!refs.texte.value && !total;
+    refs.compte.textContent = total ? `${courante} / ${total}` : '';
+    if (sansResultat) refs.compte.textContent = 'Aucun résultat';
+    refs.compte.classList.toggle('vide', sansResultat);
     for (const b of refs.siTrouve) b.disabled = !total;
   };
   function lancer() { afficher(recherche().chercher({ recherche: refs.texte.value, casse: refs.casse.checked, motEntier: refs.mot.checked })); }
@@ -74,7 +80,7 @@
   }
 
   function ouvrir() {
-    if (!doc() || !doc().actif()) return false;
+    if (!doc()?.actif()) return false;
     if (!barre) construire();
     barre.hidden = false;
     barre.style.top = document.getElementById('document-zone').offsetTop + 'px'; // sous le ruban, quelle que soit sa hauteur

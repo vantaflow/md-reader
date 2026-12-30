@@ -237,7 +237,7 @@ Après le saut
     return decompresser(sortie, 'word/document.xml');
   };
   const DOC2 = [
-    'Soit $x_i^2$ dans le texte.', '', '$$\\int_0^1 \\frac{x^2}{\\sqrt{1+x}}\\,dx = \\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}$$', '',
+    'Soit $x_i^2$ dans le texte.', '', String.raw`$$\int_0^1 \frac{x^2}{\sqrt{1+x}}\,dx = \begin{pmatrix}a&b\\c&d\end{pmatrix}$$`, '',
     '```mermaid', 'flowchart LR', '  A[Début] --> B{Choix ?}', '  B -->|oui| C[Fin]', '```', '',
     '```mermaid', 'ceci n’est pas un diagramme', '```', '',
     '| A | B |', '|---|---|', '| 1 | $y$ |', '', '![Large](large.png)',

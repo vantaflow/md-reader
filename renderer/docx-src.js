@@ -44,11 +44,11 @@ const LARGEUR_MIN_TWIPS = 1440; // des marges démesurées laissent au moins un 
 // Mise en page : mêmes réglages que l'export PDF (format, orientation, marges).
 // `largeurUtile` est ce qu'il reste entre les marges : la place d'un tableau ou d'une image.
 function miseEnPage(page) {
-  const dim = PAPIERS[page && page.format] || PAPIERS.A4;
-  const paysage = !!(page && page.paysage);
+  const dim = PAPIERS[page?.format] || PAPIERS.A4;
+  const paysage = !!page?.paysage;
   const mm = (v) => (Number.isFinite(v) ? Math.round(v * 56.69) : MARGE_TWIPS);
-  const cotes = mm(page && page.margeCotesMm);
-  const marges = { top: mm(page && page.margeHautMm), bottom: mm(page && page.margeBasMm), left: cotes, right: cotes };
+  const cotes = mm(page?.margeCotesMm);
+  const marges = { top: mm(page?.margeHautMm), bottom: mm(page?.margeBasMm), left: cotes, right: cotes };
   return { dim, paysage, marges, largeurUtile: Math.max(LARGEUR_MIN_TWIPS, dim[paysage ? 1 : 0] - 2 * cotes) };
 }
 

@@ -706,7 +706,7 @@ function paginer() {
     if (contenu.childNodes.length > 1) {
       // Un titre ne reste pas seul en bas de page : il suit son bloc, avec les titres juste au-dessus de lui.
       const titres = [];
-      for (let t = noeud.previousSibling; t && t.previousSibling && /^H[1-6]$/.test(t.nodeName); t = t.previousSibling) titres.unshift(t);
+      for (let t = noeud.previousSibling; t?.previousSibling && /^H[1-6]$/.test(t.nodeName); t = t.previousSibling) titres.unshift(t);
       contenu = nouvelleFeuille(feuilles);
       contenu.append(...titres, noeud);
     }

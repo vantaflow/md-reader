@@ -3,11 +3,11 @@
 import { Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 
-const MOT = '[\\p{L}\\p{N}_]';
+const MOT = String.raw`[\p{L}\p{N}_]`;
 const OCCURRENCES_MAX = 5000;
 
 function motif({ recherche, casse = false, motEntier = false }) {
-  const source = String(recherche || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const source = String(recherche || '').replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
   if (!source) return null;
   return new RegExp(motEntier ? `(?<!${MOT})${source}(?!${MOT})` : source, casse ? 'gu' : 'giu');
 }
@@ -73,7 +73,7 @@ export function greffonRecherche() {
 
 // Lance une recherche : la première occurrence après `depuis` devient la courante.
 export function lancerRecherche(etat, parametres, depuis) {
-  if (!parametres || !parametres.recherche) return etat.tr.setMeta(cle, AUCUNE);
+  if (!parametres?.recherche) return etat.tr.setMeta(cle, AUCUNE);
   const plages = chercher(etat.doc, parametres);
   const suivante = plages.findIndex((p) => p.from >= depuis);
   return etat.tr.setMeta(cle, { parametres, plages, courante: plages.length ? Math.max(0, suivante) : -1 });

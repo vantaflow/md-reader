@@ -29,9 +29,9 @@ export function greffonPages() {
 // ni bordure ni remplissage de ce côté.
 function margeReelle(dom, cote) {
   const s = getComputedStyle(dom);
-  const marge = parseFloat(s['margin' + cote]) || 0;
+  const marge = Number.parseFloat(s['margin' + cote]) || 0;
   const enfant = cote === 'Top' ? dom.firstElementChild : dom.lastElementChild;
-  const traverse = enfant && (s.display === 'block' || s.display === 'list-item') && !parseFloat(s['padding' + cote]) && !parseFloat(s[`border${cote}Width`]) && s.overflowY === 'visible';
+  const traverse = enfant && (s.display === 'block' || s.display === 'list-item') && !Number.parseFloat(s['padding' + cote]) && !Number.parseFloat(s[`border${cote}Width`]) && s.overflowY === 'visible';
   return traverse ? Math.max(marge, margeReelle(enfant, cote)) : marge;
 }
 
@@ -55,7 +55,7 @@ export function creerPaginateur({ vue, page, dimensions, surPages = () => {} }) 
     const zoom = echelle();
     const bornes = (pos) => {
       const dom = vue.nodeDOM(pos);
-      const r = dom && dom.getBoundingClientRect ? dom.getBoundingClientRect() : null;
+      const r = dom?.getBoundingClientRect?.();
       return r && { haut: (r.top - origine) / zoom, bas: (r.bottom - origine) / zoom };
     };
     const unites = [];
@@ -64,7 +64,7 @@ export function creerPaginateur({ vue, page, dimensions, surPages = () => {} }) 
     vue.state.doc.forEach((noeud, pos) => {
       const nom = noeud.type.name;
       const dom = vue.nodeDOM(pos);
-      marges = dom && dom.nodeType === 1 ? { margeHaut: margeReelle(dom, 'Top'), marge: margeReelle(dom, 'Bottom') } : {};
+      marges = dom?.nodeType === 1 ? { margeHaut: margeReelle(dom, 'Top'), marge: margeReelle(dom, 'Bottom') } : {};
       if (nom === 'bullet_list' || nom === 'ordered_list') {
         noeud.forEach((_, decalage, i) => ajouter('element', i ? pos + 1 + decalage : pos, bornes(pos + 1 + decalage), { premier: i === 0 }));
       } else if (nom === 'table') {
@@ -105,7 +105,7 @@ export function creerPaginateur({ vue, page, dimensions, surPages = () => {} }) 
     return e;
   }
   const reglerHauteur = (e, h) => { (e.firstChild || e).style.height = `${h}px`; };
-  const hauteurReglee = (e) => parseFloat((e.firstChild || e).style.height) || 0;
+  const hauteurReglee = (e) => Number.parseFloat((e.firstChild || e).style.height) || 0;
 
   // Pose les espaces aux coupures voulues ; garde ceux qui sont déjà en place. Rend les éléments, dans l'ordre.
   function poser(coupures) {

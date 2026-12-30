@@ -16,7 +16,7 @@
   async function lireOctets(url) {
     if (!/^file:/i.test(url)) return null;
     const image = await window.api.lireImage(url);
-    return image && image.octets ? image : null;
+    return image?.octets ? image : null;
   }
 
   async function construire() {
@@ -39,7 +39,7 @@
       if (sortie) r().annoncer('Word : ' + sortie.split(/[\\/]/).pop());
       return sortie;
     } catch (e) {
-      r().annoncer('Export Word impossible : ' + (e && e.message ? e.message : e));
+      r().annoncer('Export Word impossible : ' + (e?.message || e));
       return null;
     }
   }

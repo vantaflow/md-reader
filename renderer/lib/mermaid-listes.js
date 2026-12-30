@@ -18,24 +18,33 @@
   const COUPE = /["#;:]/g; // texte arrêté par « : »
   const NU = /["#;:()[\]{}<>|]/g; // texte sans guillemets ni délimiteurs
   // Un nom qui commence par un mot de Mermaid (« Section finale ») serait lu comme une consigne.
-  const RESERVE = /^(title|section|gantt|click|date|todaymarker|tickinterval|weekday|weekend|excludes|includes|topaxis|inclusive|axis|acctitle|accdescr|journey|timeline|end|class|state|note|direction)/i;
+  const RESERVES = ['title', 'section', 'gantt', 'click', 'date', 'todaymarker', 'tickinterval', 'weekday', 'weekend', 'excludes', 'includes', 'topaxis', 'inclusive', 'axis', 'acctitle', 'accdescr', 'journey', 'timeline', 'end', 'class', 'state', 'note', 'direction'];
+  const estReserve = (t) => { const debut = t.toLowerCase(); return RESERVES.some((mot) => debut.startsWith(mot)); };
 
   const code = (c) => (c === '"' ? '#quot;' : `#${c.codePointAt(0)};`);
-  const uneLigne = (t) => String(t ?? '').replace(/\s*\r?\n\s*/g, ' ').trim();
+  const uneLigne = (t) => String(t ?? '').split('\n').map((l) => l.trim()).filter(Boolean).join(' ');
   const enc = (t, interdits = LIBRE) => uneLigne(t).replace(interdits, code);
-  const encDebut = (t, interdits) => { const s = enc(t, interdits); return RESERVE.test(s) ? code(s[0]) + s.slice(1) : s; };
-  const dec = (t) => String(t ?? '').replace(/#quot;/g, '"').replace(/#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).trim();
+  const encDebut = (t, interdits) => { const s = enc(t, interdits); return estReserve(s) ? code(s[0]) + s.slice(1) : s; };
+  const dec = (t) => String(t ?? '').replaceAll('#quot;', '"').replace(/#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).trim();
   const sansGuillemets = (t) => dec(String(t ?? '').trim().replace(/^"([^"]*)"$/, '$1'));
   const ouPoints = (t) => (uneLigne(t) ? t : '…'); // un nom obligatoire laissé vide
 
   const lignesDe = (t) => String(t ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
   const nombre = (v, min, max, defaut) => (Number.isFinite(Number(v)) && v !== '' && v !== null ? Math.min(max, Math.max(min, Number(v))) : defaut);
 
-  const ID = '[\\p{L}_][\\p{L}\\p{N}_]*';
+  const ID = String.raw`[\p{L}_][\p{L}\p{N}_]*`;
   const DIRECTIONS = [['', 'Automatique'], ['TB', 'Haut → bas'], ['LR', 'Gauche → droite'], ['BT', 'Bas → haut'], ['RL', 'Droite → gauche']];
   const RE_DIRECTION = /^direction\s+(TB|LR|BT|RL)$/;
   const TITRE = { cle: 'titre', libelle: 'Titre', genre: 'texte' };
   const SECTION = { cle: 'section', libelle: 'Section', genre: 'texte', aide: 'vide : celle du dessus' };
+
+  // Morceaux de code communs à plusieurs types ; vides quand il n'y a rien à écrire.
+  const ligneTitre = (m) => (uneLigne(m.titre) ? ['  title ' + enc(m.titre)] : []);
+  const ligneSens = (m) => (m.direction ? ['  direction ' + m.direction] : []);
+  const nomAffiche = (e) => (uneLigne(e.texte) && e.texte !== e.id ? '["' + enc(e.texte) + '"]' : '');
+  const suiteTexte = (t) => (uneLigne(t) ? ' : ' + enc(t, COUPE) : '');
+  const RE_SECTION = /^section\s+(\S.*)$/;
+  const motifTitre = (m) => [/^title\s+(\S.*)$/, (x) => { m.titre = dec(x[1]); }];
 
   // Éléments nommés cités par d'autres (classes, états, entités) : créés à la première mention.
   function registre(vide) {
@@ -79,7 +88,7 @@
     ['<|--', 'a pour cas particulier'], ['--|>', 'est un cas de (héritage)'], ['*--', 'est composée de'], ['--*', 'compose'], ['o--', 'regroupe'], ['--o', 'fait partie de'],
     ['-->', 'est associée à'], ['<--', 'est associée depuis'], ['..>', 'dépend de'], ['<..', 'est utilisée par'], ['..|>', 'réalise'], ['<|..', 'est réalisée par'], ['--', 'liée à'], ['..', 'liée à (pointillé)'],
   ];
-  const RE_RELATION = new RegExp(`^(${ID})\\s*(?:"([^"]*)"\\s*)?(<\\|--|--\\|>|\\*--|--\\*|o--|--o(?=\\s)|-->|<--|\\.\\.\\|>|<\\|\\.\\.|\\.\\.>|<\\.\\.|--|\\.\\.)\\s*(?:"([^"]*)"\\s*)?(${ID})(?:\\s*:\\s*(.+))?$`, 'u');
+  const RE_RELATION = new RegExp(String.raw`^(${ID})\s*(?:"([^"]*)"\s*)?(<\|--|--\|>|\*--|--\*|o--|--o(?=\s)|-->|<--|\.\.\|>|<\|\.\.|\.\.>|<\.\.|--|\.\.)\s*(?:"([^"]*)"\s*)?(${ID})(?:\s*:\s*(.+))?$`, 'u');
 
   const classes = {
     id: 'classes', nom: 'Classes', entete: /^classDiagram(?:-v2)?$/,
@@ -94,16 +103,15 @@
     exemple: () => ({ mot: 'classDiagram', direction: '', classes: [{ id: 'C1', texte: 'Client', membres: '+String nom\n+commander()' }, { id: 'C2', texte: 'Commande', membres: '+Date date\n+total() float' }],
       relations: [{ de: 'C1', type: '-->', vers: 'C2', texte: 'passe', carteDe: '1', carteVers: '*' }] }),
     generer(m) {
-      const s = [m.mot];
-      if (m.direction) s.push(`  direction ${m.direction}`);
+      const s = [m.mot, ...ligneSens(m)];
       for (const c of m.classes) {
         const membres = lignesDe(c.membres).map((l) => `    ${l.replace(/[{}]/g, code)}`);
-        const tete = `  class ${c.id}${uneLigne(c.texte) && c.texte !== c.id ? `["${enc(c.texte)}"]` : ''}`;
+        const tete = `  class ${c.id}${nomAffiche(c)}`;
         s.push(...(membres.length ? [`${tete} {`, ...membres, '  }'] : [tete]));
       }
       for (const r of m.relations) {
         const carte = (v) => (uneLigne(v) ? ` "${enc(v)}"` : '');
-        s.push(`  ${r.de}${carte(r.carteDe)} ${r.type}${carte(r.carteVers)} ${r.vers}${uneLigne(r.texte) ? ` : ${enc(r.texte, COUPE)}` : ''}`);
+        s.push(`  ${r.de}${carte(r.carteDe)} ${r.type}${carte(r.carteVers)} ${r.vers}${suiteTexte(r.texte)}`);
       }
       return s;
     },
@@ -115,15 +123,20 @@
       for (const brute of lignes) {
         const ligne = brute.trim();
         if (!ligne) continue;
-        if (ouverte) { if (ligne === '}') ouverte = null; else if (/^<<|[{}]/.test(ligne)) return nonGere(ligne); else membre(ouverte, ligne); continue; }
+        if (ouverte) {
+          if (ligne === '}') ouverte = null;
+          else if (ligne.startsWith('<<') || /[{}]/.test(ligne)) return nonGere(ligne);
+          else membre(ouverte, ligne);
+          continue;
+        }
         const refus = lire([ligne], [
           [RE_DIRECTION, (x) => { m.direction = x[1]; }],
-          [new RegExp(`^class\\s+(${ID})(?:\\s*\\["([^"]*)"\\])?\\s*(\\{\\s*\\}?)?$`, 'u'), (x) => {
+          [new RegExp(String.raw`^class\s+(${ID})(?:\s*\["([^"]*)"\])?\s*(\{\s*\}?)?$`, 'u'), (x) => {
             const classe = c.noter(x[1], x[2] !== undefined ? { texte: dec(x[2]) } : {});
             if (x[3] && !x[3].includes('}')) ouverte = classe;
           }],
           [RE_RELATION, (x) => { c.noter(x[1]); c.noter(x[5]); m.relations.push({ de: x[1], type: x[3], vers: x[5], texte: dec(x[6]), carteDe: dec(x[2]), carteVers: dec(x[4]) }); }],
-          [new RegExp(`^(${ID})\\s*:\\s*([^<{}].*)$`, 'u'), (x) => { membre(c.noter(x[1]), x[2]); }],
+          [new RegExp(String.raw`^(${ID})\s*:\s*([^<{}].*)$`, 'u'), (x) => { membre(c.noter(x[1]), x[2]); }],
         ]);
         if (refus) return refus;
       }
@@ -145,20 +158,20 @@
     ],
     exemple: () => ({ mot: 'stateDiagram-v2', direction: '', etats: [{ id: 'E1', texte: 'En attente' }, { id: 'E2', texte: 'En cours' }],
       transitions: [{ de: BORNE, vers: 'E1', texte: '' }, { de: 'E1', vers: 'E2', texte: 'démarrer' }, { de: 'E2', vers: BORNE, texte: 'terminer' }] }),
-    generer: (m) => [m.mot, ...(m.direction ? [`  direction ${m.direction}`] : []),
+    generer: (m) => [m.mot, ...ligneSens(m),
       ...m.etats.map((e) => (uneLigne(e.texte) && e.texte !== e.id ? `  state "${enc(e.texte)}" as ${e.id}` : `  ${e.id}`)),
-      ...m.transitions.map((t) => `  ${t.de} --> ${t.vers}${uneLigne(t.texte) ? ` : ${enc(t.texte, COUPE)}` : ''}`)],
+      ...m.transitions.map((t) => `  ${t.de} --> ${t.vers}${suiteTexte(t.texte)}`)],
     analyser(lignes, mot) {
       const e = registre({});
       const m = { mot, direction: '', etats: null, transitions: [] };
       const refus = lire(lignes, [
         [RE_DIRECTION, (x) => { m.direction = x[1]; }],
-        [new RegExp(`^state\\s+"([^"]*)"\\s+as\\s+(${ID})$`, 'u'), (x) => { e.noter(x[2], { texte: dec(x[1]) }); }],
-        [new RegExp(`^(\\[\\*\\]|${ID})\\s*-->\\s*(\\[\\*\\]|${ID})(?:\\s*:\\s*(.+))?$`, 'u'), (x) => {
+        [new RegExp(String.raw`^state\s+"([^"]*)"\s+as\s+(${ID})$`, 'u'), (x) => { e.noter(x[2], { texte: dec(x[1]) }); }],
+        [new RegExp(String.raw`^(\[\*\]|${ID})\s*-->\s*(\[\*\]|${ID})(?:\s*:\s*(.+))?$`, 'u'), (x) => {
           for (const id of [x[1], x[2]]) if (id !== BORNE) e.noter(id);
           m.transitions.push({ de: x[1], vers: x[2], texte: dec(x[3]) });
         }],
-        [new RegExp(`^(?!note\\b|state\\b|end\\b)(${ID})(?:\\s*:\\s*(.+))?$`, 'u'), (x) => { e.noter(x[1], x[2] ? { texte: dec(x[2]) } : {}); }],
+        [new RegExp(String.raw`^(?!note\b|state\b|end\b)(${ID})(?:\s*:\s*(.+))?$`, 'u'), (x) => { e.noter(x[1], x[2] ? { texte: dec(x[2]) } : {}); }],
       ]);
       m.etats = e.liste();
       return refus || { ok: true, modele: m };
@@ -169,7 +182,7 @@
   const ETATS_TACHE = [['', 'À faire'], ['active', 'En cours'], ['done', 'Terminée'], ['crit', 'Critique'], ['crit,active', 'Critique, en cours'], ['crit,done', 'Critique, terminée'], ['milestone', 'Jalon']];
   const UNITES = [['h', 'heures'], ['d', 'jours'], ['w', 'semaines'], ['M', 'mois']];
   const RE_DATE = /^\d{4}-\d{2}-\d{2}$/;
-  const RE_DUREE = /^(\d+(?:\.\d+)?)(h|d|w|M)$/;
+  const RE_DUREE = /^(\d+(?:\.\d+)?)([hdwM])$/;
   const JOUR_MS = 86400000;
   const enJours = (d) => Date.UTC(...d.split('-').map((x, i) => Number(x) - (i === 1 ? 1 : 0))) / JOUR_MS;
   function aujourdhui() {
@@ -194,7 +207,7 @@
       t.apres = precedente;
     } else if (RE_DATE.test(depart)) t.debut = depart;
     else {
-      const apres = new RegExp(`^after\\s+(${ID})$`, 'u').exec(depart);
+      const apres = new RegExp(String.raw`^after\s+(${ID})$`, 'u').exec(depart);
       if (!apres) return null;
       t.apres = apres[1];
     }
@@ -203,6 +216,23 @@
     if (!RE_DATE.test(fin) || !t.debut) return null;
     t.duree = enJours(fin) - enJours(t.debut);
     return t.duree >= 0 ? t : null;
+  }
+
+  function idTacheLibre(taches) {
+    let i = taches.length + 1;
+    while (taches.some((t) => t.id === `t${i}`)) i += 1;
+    return `t${i}`;
+  }
+
+  // Départ d'une tâche : après une autre, ou à une date.
+  function depart(t) {
+    if (t.apres) return `after ${t.apres}`;
+    return RE_DATE.test(t.debut) ? t.debut : aujourdhui();
+  }
+
+  function ligneTache(t) {
+    const champs = [t.etat, t.id, depart(t), nombre(t.duree, 0, 9999, 1) + t.unite].filter(Boolean);
+    return `  ${encDebut(ouPoints(t.nom), COUPE)} :${champs.join(', ')}`;
   }
 
   const gantt = {
@@ -217,24 +247,23 @@
       { id: 't1', section: 'Préparation', nom: 'Cadrage', etat: 'done', debut: aujourdhui(), apres: '', duree: 5, unite: 'd' },
       { id: 't2', section: 'Préparation', nom: 'Maquette', etat: 'active', debut: '', apres: 't1', duree: 1, unite: 'w' },
       { id: 't3', section: 'Réalisation', nom: 'Développement', etat: '', debut: '', apres: 't2', duree: 2, unite: 'w' }] }),
-    generer: (m) => ['gantt', ...(uneLigne(m.titre) ? [`  title ${enc(m.titre)}`] : []), '  dateFormat YYYY-MM-DD', ...(m.axe ? [`  axisFormat ${m.axe}`] : []),
-      ...parSection(m.taches, (t) => `  ${encDebut(ouPoints(t.nom), COUPE)} :${[...(t.etat ? [t.etat] : []), t.id, t.apres ? `after ${t.apres}` : RE_DATE.test(t.debut) ? t.debut : aujourdhui(), `${nombre(t.duree, 0, 9999, 1)}${t.unite}`].join(', ')}`)],
+    generer: (m) => ['gantt', ...ligneTitre(m), '  dateFormat YYYY-MM-DD', ...(m.axe ? [`  axisFormat ${m.axe}`] : []),
+      ...parSection(m.taches, ligneTache)],
     analyser(lignes) {
       const m = { titre: '', axe: '', taches: [] };
       let format = '';
       let section = '';
       const refus = lire(lignes, [
-        [/^title\s+(.+)$/, (x) => { m.titre = dec(x[1]); }],
-        [/^dateFormat\s+(.+)$/, (x) => { format = x[1].trim(); }],
-        [/^axisFormat\s+(.+)$/, (x) => { m.axe = x[1].trim(); }],
-        [/^section\s+(.+)$/, (x) => { section = dec(x[1]); }],
+        motifTitre(m),
+        [/^dateFormat\s+(\S.*)$/, (x) => { format = x[1].trim(); }],
+        [/^axisFormat\s+(\S.*)$/, (x) => { m.axe = x[1].trim(); }],
+        [RE_SECTION, (x) => { section = dec(x[1]); }],
         [/^(?!(?:excludes|includes|todayMarker|tickInterval|weekday|weekend|click|inclusiveEndDates|topAxis|displayMode)\b)([^:]+):(.+)$/i, (x, ligne) => {
           if (format !== 'YYYY-MM-DD') return NON('format de date non géré : ' + (format || 'absent'));
-          const libre = () => { let i = m.taches.length + 1; while (m.taches.some((t) => t.id === `t${i}`)) i += 1; return `t${i}`; };
           const t = lireTache(x[2], m.taches.at(-1)?.id);
           if (!t) return nonGere(ligne);
           if (t.ok === false) return t;
-          m.taches.push({ id: t.id || libre(), section, nom: dec(x[1]), etat: t.etat, debut: t.debut, apres: t.apres, duree: t.duree, unite: t.unite });
+          m.taches.push({ id: t.id || idTacheLibre(m.taches), section, nom: dec(x[1]), etat: t.etat, debut: t.debut, apres: t.apres, duree: t.duree, unite: t.unite });
           return null;
         }],
       ]);
@@ -256,11 +285,22 @@
   // ───────────────────────── Entités et relations ─────────────────────────
   const CARTES_DE = [['||', 'exactement un'], ['|o', 'zéro ou un'], ['}|', 'un ou plusieurs'], ['}o', 'zéro ou plusieurs']];
   const CARTES_VERS = [['||', 'exactement un'], ['o|', 'zéro ou un'], ['|{', 'un ou plusieurs'], ['o{', 'zéro ou plusieurs']];
-  const ID_ENTITE = '[\\p{L}_][\\p{L}\\p{N}_]*(?:-(?!-)[\\p{L}\\p{N}_]+)*';
-  const RE_ATTRIBUT = /^([\p{L}_][\p{L}\p{N}_()[\]-]*)\s+(\*?[\p{L}_][\p{L}\p{N}_()[\]-]*)((?:\s*,?\s*(?:PK|FK|UK))*)(?:\s+"([^"]*)")?$/u;
+  const ID_ENTITE = String.raw`[\p{L}_][\p{L}\p{N}_]*(?:-(?!-)[\p{L}\p{N}_]+)*`;
+  const RE_TYPE_ET_NOM = /^[\p{L}_][\p{L}\p{N}_()[\]-]*\s+\*?[\p{L}_][\p{L}\p{N}_()[\]-]*/u;
+  const CLES = new Set(['PK', 'FK', 'UK']);
+  // « type nom », puis au besoin des clés (PK, FK, UK) et un commentaire entre guillemets.
+  function estAttribut(ligne) {
+    const tete = RE_TYPE_ET_NOM.exec(ligne);
+    if (!tete) return false;
+    const reste = ligne.slice(tete[0].length);
+    const guillemet = reste.indexOf('"');
+    if (guillemet >= 0 && (!/\s/.test(reste.charAt(guillemet - 1)) || reste.indexOf('"', guillemet + 1) !== reste.length - 1)) return false;
+    const cles = (guillemet >= 0 ? reste.slice(0, guillemet) : reste).trim().replace(/^,/, '');
+    return !cles || cles.split(',').every((c) => c.trim() && c.trim().split(/\s+/).every((cle) => CLES.has(cle)));
+  }
   // « nom » seul -> « string nom » ; « int âge du client » -> « int âge_du_client ».
   function attribut(ligne) {
-    if (RE_ATTRIBUT.test(ligne)) return ligne;
+    if (estAttribut(ligne)) return ligne;
     const mots = ligne.replace(/["{}]/g, '').split(/\s+/).map((x) => x.replace(/[^\p{L}\p{N}_()[\]-]/gu, '_')).filter(Boolean);
     if (!mots.length) return null;
     const propres = mots.map((x) => (/^[\p{L}_]/u.test(x) ? x : `_${x}`));
@@ -280,13 +320,16 @@
     exemple: () => ({ direction: '', entites: [{ id: 'CLIENT', texte: 'CLIENT', attributs: 'int id PK\nstring nom' }, { id: 'COMMANDE', texte: 'COMMANDE', attributs: 'int id PK\nint client_id FK' }],
       relations: [{ de: 'CLIENT', carteDe: '||', trait: '--', carteVers: 'o{', vers: 'COMMANDE', texte: 'passe' }] }),
     generer(m) {
-      const s = ['erDiagram', ...(m.direction ? [`  direction ${m.direction}`] : [])];
+      const s = ['erDiagram', ...ligneSens(m)];
       for (const e of m.entites) {
         const attributs = lignesDe(e.attributs).map(attribut).filter(Boolean).map((l) => `    ${l}`);
-        const tete = `  ${e.id}${uneLigne(e.texte) && e.texte !== e.id ? `["${enc(e.texte)}"]` : ''}`;
+        const tete = `  ${e.id}${nomAffiche(e)}`;
         s.push(...(attributs.length ? [`${tete} {`, ...attributs, '  }'] : [tete]));
       }
-      for (const r of m.relations) s.push(`  ${r.de} ${r.carteDe}${r.trait}${r.carteVers} ${r.vers} : ${/^[A-Za-z]+$/.test(r.texte) ? r.texte : `"${enc(r.texte)}"`}`);
+      for (const r of m.relations) {
+        const texte = /^[A-Za-z]+$/.test(r.texte) ? r.texte : `"${enc(r.texte)}"`;
+        s.push(`  ${r.de} ${r.carteDe}${r.trait}${r.carteVers} ${r.vers} : ${texte}`);
+      }
       return s;
     },
     analyser(lignes) {
@@ -298,17 +341,17 @@
         if (!ligne) continue;
         if (ouverte) {
           if (ligne === '}') ouverte = null;
-          else if (RE_ATTRIBUT.test(ligne)) ouverte.attributs = [...lignesDe(ouverte.attributs), ligne].join('\n');
+          else if (estAttribut(ligne)) ouverte.attributs = [...lignesDe(ouverte.attributs), ligne].join('\n');
           else return nonGere(ligne);
           continue;
         }
         const refus = lire([ligne], [
           [RE_DIRECTION, (x) => { m.direction = x[1]; }],
-          [new RegExp(`^(${ID_ENTITE})\\s*(\\|\\||\\|o|\\}\\||\\}o)(--|\\.\\.)(\\|\\||o\\||\\|\\{|o\\{)\\s*(${ID_ENTITE})\\s*:\\s*(.*)$`, 'u'), (x) => {
+          [new RegExp(String.raw`^(${ID_ENTITE})\s*(\|\||\|o|\}\||\}o)(--|\.\.)(\|\||o\||\|\{|o\{)\s*(${ID_ENTITE})\s*:\s*(.*)$`, 'u'), (x) => {
             e.noter(x[1]); e.noter(x[5]);
             m.relations.push({ de: x[1], carteDe: x[2], trait: x[3], carteVers: x[4], vers: x[5], texte: sansGuillemets(x[6]) });
           }],
-          [new RegExp(`^(${ID_ENTITE})(?:\\s*\\[(?:"([^"]*)"|(${ID}))\\])?\\s*(\\{\\s*\\}?)?$`, 'u'), (x) => {
+          [new RegExp(String.raw`^(${ID_ENTITE})(?:\s*\[(?:"([^"]*)"|(${ID}))\])?\s*(\{\s*\}?)?$`, 'u'), (x) => {
             const nom = x[2] ?? x[3];
             const entite = e.noter(x[1], nom !== undefined ? { texte: dec(nom) } : {});
             if (x[4] && !x[4].includes('}')) ouverte = entite;
@@ -331,15 +374,18 @@
       SECTION, { cle: 'nom', libelle: 'Étape', genre: 'texte' }, { cle: 'note', libelle: 'Satisfaction', genre: 'choix', nombre: true, choix: [[1, '1 — très mauvais'], [2, '2 — mauvais'], [3, '3 — moyen'], [4, '4 — bon'], [5, '5 — excellent']] },
       { cle: 'acteurs', libelle: 'Acteurs, séparés par des virgules', genre: 'texte' }] }],
     exemple: () => ({ titre: 'Parcours client', etapes: [{ section: 'Avant', nom: 'Chercher un produit', note: 3, acteurs: 'Client' }, { section: 'Avant', nom: 'Commander', note: 4, acteurs: 'Client' }, { section: 'Après', nom: 'Recevoir le colis', note: 5, acteurs: 'Client, Livreur' }] }),
-    generer: (m) => ['journey', ...(uneLigne(m.titre) ? [`  title ${enc(m.titre)}`] : []),
-      ...parSection(m.etapes, (e) => { const a = acteursPropres(e.acteurs).map((x) => enc(x, COUPE)).join(', '); return `    ${encDebut(ouPoints(e.nom), COUPE)}: ${nombre(e.note, 1, 5, 3)}${a ? `: ${a}` : ''}`; })],
+    generer: (m) => ['journey', ...ligneTitre(m),
+      ...parSection(m.etapes, (e) => {
+        const acteurs = acteursPropres(e.acteurs).map((x) => enc(x, COUPE)).join(', ');
+        return `    ${encDebut(ouPoints(e.nom), COUPE)}: ${nombre(e.note, 1, 5, 3)}${acteurs && ': ' + acteurs}`;
+      })],
     analyser(lignes) {
       const m = { titre: '', etapes: [] };
       let section = '';
       const refus = lire(lignes, [
-        [/^title\s+(.+)$/, (x) => { m.titre = dec(x[1]); }],
-        [/^section\s+(.+)$/, (x) => { section = dec(x[1]); }],
-        [/^([^:]+):\s*([0-5])\s*(?::\s*([^:]*))?$/, (x) => { m.etapes.push({ section, nom: dec(x[1]), note: Number(x[2]), acteurs: acteursPropres(dec(x[3])).join(', ') }); }],
+        motifTitre(m),
+        [RE_SECTION, (x) => { section = dec(x[1]); }],
+        [/^([^:]+):\s*([0-5])\s*(?::([^:]*))?$/, (x) => { m.etapes.push({ section, nom: dec(x[1]), note: Number(x[2]), acteurs: acteursPropres(dec(x[3])).join(', ') }); }],
       ]);
       return refus || { ok: true, modele: m };
     },
@@ -347,15 +393,15 @@
 
   // ───────────────────────── Camembert ─────────────────────────
   const camembert = {
-    id: 'camembert', nom: 'Camembert', entete: /^pie(?:\s+(showData))?(?:\s+title\s+(.+))?$/,
+    id: 'camembert', nom: 'Camembert', entete: /^pie(?:\s+(showData))?(?:\s+title\s+(\S.*))?$/,
     reglages: [TITRE, { cle: 'valeurs', libelle: 'Valeurs dans la légende', genre: 'choix', choix: [['', 'Non'], ['oui', 'Oui']] }],
     listes: [{ cle: 'parts', titre: 'Parts', ajouter: 'Part', nouveau: (m) => ({ nom: `Part ${m.parts.length + 1}`, valeur: 10 }), champs: [{ cle: 'nom', libelle: 'Nom de la part', genre: 'texte' }, { cle: 'valeur', libelle: 'Valeur', genre: 'nombre', min: 0, max: 1e12, pas: 'any' }] }],
     exemple: () => ({ titre: 'Répartition', valeurs: 'oui', parts: [{ nom: 'Développement', valeur: 50 }, { nom: 'Tests', valeur: 30 }, { nom: 'Documentation', valeur: 20 }] }),
-    generer: (m) => [`pie${m.valeurs ? ' showData' : ''}${uneLigne(m.titre) ? ` title ${enc(m.titre)}` : ''}`, ...m.parts.map((p) => `  "${enc(ouPoints(p.nom))}" : ${nombre(p.valeur, 0, 1e12, 0)}`)],
+    generer: (m) => [`pie${m.valeurs ? ' showData' : ''}${uneLigne(m.titre) && ' title ' + enc(m.titre)}`, ...m.parts.map((p) => `  "${enc(ouPoints(p.nom))}" : ${nombre(p.valeur, 0, 1e12, 0)}`)],
     analyser(lignes, mot, entete) {
       const m = { titre: dec(entete[2]), valeurs: entete[1] ? 'oui' : '', parts: [] };
       const refus = lire(lignes, [
-        [/^title\s+(.+)$/, (x) => { m.titre = dec(x[1]); }],
+        motifTitre(m),
         [/^showData$/, () => { m.valeurs = 'oui'; }],
         [/^"([^"]*)"\s*:\s*(\d+(?:\.\d+)?)$/, (x) => { m.parts.push({ nom: dec(x[1]), valeur: Number(x[2]) }); }],
       ]);
@@ -370,22 +416,22 @@
     listes: [{ cle: 'periodes', titre: 'Périodes', ajouter: 'Période', nouveau: (m) => ({ section: m.periodes.at(-1)?.section || '', periode: `Période ${m.periodes.length + 1}`, evenements: 'Évènement' }), champs: [
       SECTION, { cle: 'periode', libelle: 'Date ou période', genre: 'texte' }, { cle: 'evenements', libelle: 'Évènements, un par ligne', genre: 'lignes' }] }],
     exemple: () => ({ titre: 'Histoire du projet', periodes: [{ section: '', periode: '2024', evenements: 'Première idée' }, { section: '', periode: '2025', evenements: 'Première version\nPremiers utilisateurs' }, { section: '', periode: '2026', evenements: 'Version 2' }] }),
-    generer: (m) => ['timeline', ...(uneLigne(m.titre) ? [`  title ${enc(m.titre)}`] : []),
-      ...parSection(m.periodes, (p) => `  ${encDebut(ouPoints(p.periode), COUPE)}${lignesDe(p.evenements).map((e) => ` : ${enc(e, COUPE)}`).join('')}`)],
+    generer: (m) => ['timeline', ...ligneTitre(m),
+      ...parSection(m.periodes, (p) => `  ${encDebut(ouPoints(p.periode), COUPE)}${lignesDe(p.evenements).map(suiteTexte).join('')}`)],
     analyser(lignes) {
       const m = { titre: '', periodes: [] };
       let section = '';
-      const couper = (t) => t.split(/\s*:(?=\s|$)\s*/).map(dec).filter(Boolean).join('\n');
+      const couper = (t) => t.split(/:(?=\s|$)/).map(dec).filter(Boolean).join('\n');
       const refus = lire(lignes, [
-        [/^title\s+(.+)$/, (x) => { m.titre = dec(x[1]); }],
-        [/^section\s+(.+)$/, (x) => { section = dec(x[1]); }],
-        [/^:\s+(.+)$/, (x, ligne) => {
+        motifTitre(m),
+        [RE_SECTION, (x) => { section = dec(x[1]); }],
+        [/^:\s+(\S.*)$/, (x, ligne) => {
           const p = m.periodes.at(-1);
           if (!p) return nonGere(ligne);
           p.evenements = [p.evenements, couper(x[1])].filter(Boolean).join('\n');
           return null;
         }],
-        [/^([^:]+?)\s*(?::\s+(.+))?$/, (x) => { m.periodes.push({ section, periode: dec(x[1]), evenements: couper(x[2] || '') }); }],
+        [/^([^:]+)(?::\s+(\S.*))?$/, (x) => { m.periodes.push({ section, periode: dec(x[1]), evenements: couper(x[2] || '') }); }],
       ]);
       return refus || { ok: true, modele: m };
     },
@@ -393,7 +439,7 @@
 
   // ───────────────────────── Quadrant ─────────────────────────
   const motQuadrant = (t) => (/^[A-Za-z0-9]+(?: [A-Za-z0-9]+)*$/.test(uneLigne(t)) ? uneLigne(t) : `"${enc(t) || ' '}"`);
-  const TEXTE_QUADRANT = '("[^"]*"|[^":[\\]]+?)';
+  const TEXTE_QUADRANT = String.raw`("[^"]*"|[^":[\]]+?)`;
   const QUARTS = [['q2', 'En haut à gauche'], ['q1', 'En haut à droite'], ['q3', 'En bas à gauche'], ['q4', 'En bas à droite']];
   const quadrant = {
     id: 'quadrant', nom: 'Quadrant (matrice de priorités)', entete: /^quadrantChart$/,
@@ -403,20 +449,25 @@
       { cle: 'x', libelle: 'Droite (0 à 1)', genre: 'nombre', min: 0, max: 1, pas: 0.05 }, { cle: 'y', libelle: 'Haut (0 à 1)', genre: 'nombre', min: 0, max: 1, pas: 0.05 }] }],
     exemple: () => ({ titre: 'Priorités', gauche: 'Facile', droite: 'Difficile', bas: 'Peu utile', haut: 'Très utile', q1: 'À planifier', q2: 'À faire tout de suite', q3: 'Si le temps le permet', q4: 'À éviter', points: [{ nom: 'Idée A', x: 0.25, y: 0.8 }, { nom: 'Idée B', x: 0.7, y: 0.6 }] }),
     generer(m) {
-      const s = ['quadrantChart', ...(uneLigne(m.titre) ? [`  title ${enc(m.titre)}`] : [])];
-      for (const [axe, a, b] of [['x-axis', m.gauche, m.droite], ['y-axis', m.bas, m.haut]]) if (uneLigne(a) || uneLigne(b)) s.push(`  ${axe} ${motQuadrant(a)}${uneLigne(b) ? ` --> ${motQuadrant(b)}` : ''}`);
-      for (const i of [1, 2, 3, 4]) if (uneLigne(m[`q${i}`])) s.push(`  quadrant-${i} ${motQuadrant(m[`q${i}`])}`);
+      const s = ['quadrantChart', ...ligneTitre(m)];
+      for (const [axe, a, b] of [['x-axis', m.gauche, m.droite], ['y-axis', m.bas, m.haut]]) {
+        if (uneLigne(a) || uneLigne(b)) s.push(`  ${axe} ${motQuadrant(a)}${uneLigne(b) && ' --> ' + motQuadrant(b)}`);
+      }
+      for (const i of [1, 2, 3, 4]) {
+        const nom = m['q' + i];
+        if (uneLigne(nom)) s.push(`  quadrant-${i} ${motQuadrant(nom)}`);
+      }
       return [...s, ...m.points.map((p) => `  ${motQuadrant(ouPoints(p.nom))}: [${nombre(p.x, 0, 1, 0.5)}, ${nombre(p.y, 0, 1, 0.5)}]`)];
     },
     analyser(lignes) {
       const m = { titre: '', gauche: '', droite: '', bas: '', haut: '', q1: '', q2: '', q3: '', q4: '', points: [] };
       const axe = (a, b) => (x) => { m[a] = sansGuillemets(x[1]); m[b] = sansGuillemets(x[2]); };
       const refus = lire(lignes, [
-        [/^title\s+(.+)$/, (x) => { m.titre = dec(x[1]); }],
-        [new RegExp(`^x-axis\\s+${TEXTE_QUADRANT}(?:\\s*-->\\s*${TEXTE_QUADRANT})?$`), axe('gauche', 'droite')],
-        [new RegExp(`^y-axis\\s+${TEXTE_QUADRANT}(?:\\s*-->\\s*${TEXTE_QUADRANT})?$`), axe('bas', 'haut')],
-        [new RegExp(`^quadrant-([1-4])\\s+${TEXTE_QUADRANT}$`), (x) => { m[`q${x[1]}`] = sansGuillemets(x[2]); }],
-        [new RegExp(`^${TEXTE_QUADRANT}\\s*:\\s*\\[\\s*(0(?:\\.\\d+)?|1(?:\\.0+)?)\\s*,\\s*(0(?:\\.\\d+)?|1(?:\\.0+)?)\\s*\\]$`), (x) => { m.points.push({ nom: sansGuillemets(x[1]), x: Number(x[2]), y: Number(x[3]) }); }],
+        motifTitre(m),
+        [new RegExp(String.raw`^x-axis\s+${TEXTE_QUADRANT}(?:\s*-->\s*${TEXTE_QUADRANT})?$`), axe('gauche', 'droite')],
+        [new RegExp(String.raw`^y-axis\s+${TEXTE_QUADRANT}(?:\s*-->\s*${TEXTE_QUADRANT})?$`), axe('bas', 'haut')],
+        [new RegExp(String.raw`^quadrant-([1-4])\s+${TEXTE_QUADRANT}$`), (x) => { m[`q${x[1]}`] = sansGuillemets(x[2]); }],
+        [new RegExp(String.raw`^${TEXTE_QUADRANT}\s*:\s*\[\s*(0(?:\.\d+)?|1(?:\.0+)?)\s*,\s*(0(?:\.\d+)?|1(?:\.0+)?)\s*\]$`), (x) => { m.points.push({ nom: sansGuillemets(x[1]), x: Number(x[2]), y: Number(x[3]) }); }],
       ]);
       return refus || { ok: true, modele: m };
     },
@@ -430,6 +481,23 @@
     let precedent = 0;
     return idees.map((e, i) => { precedent = i ? Math.max(1, Math.min(Number(e.niveau) || 1, precedent + 1)) : 0; return precedent; });
   }
+  const texteBorde = (t) => (/^[\p{L}\p{N} '’_-]+$/u.test(uneLigne(t)) ? uneLigne(t) : `"${enc(t)}"`);
+
+  const RE_IDEE_BORDEE = /^[^()[\]{}:]*(?:(\(\()(.+)\)\)|(\[)(.+)\]|(\()(.+)\))$/;
+  function formeDe(bordee) {
+    if (!bordee) return 'simple';
+    if (bordee[1]) return 'cercle';
+    return bordee[3] ? 'rectangle' : 'arrondi';
+  }
+  // Texte et forme d'une ligne ; null si elle porte autre chose (icône, classe, forme non gérée).
+  function lireIdee(ligne) {
+    const bordee = RE_IDEE_BORDEE.exec(ligne);
+    const brut = bordee ? bordee[2] ?? bordee[4] ?? bordee[6] : ligne;
+    const entreGuillemets = /^"[^"]*"$/.test(brut.trim());
+    if (ligne.startsWith('::') || (!entreGuillemets && /[()[\]{}`"]/.test(brut))) return null;
+    return { texte: sansGuillemets(brut), forme: formeDe(bordee) };
+  }
+
   const mindmap = {
     id: 'mindmap', nom: 'Carte mentale', entete: /^mindmap$/,
     reglages: [],
@@ -442,8 +510,7 @@
       return ['mindmap', ...m.idees.map((e, i) => {
         const bords = BORDS[e.forme];
         const texte = ouPoints(e.texte);
-        const corps = bords ? bords[0] + (/^[\p{L}\p{N} '’_-]+$/u.test(uneLigne(texte)) ? uneLigne(texte) : `"${enc(texte)}"`) + bords[1] : enc(texte, NU);
-        return '  '.repeat(n[i] + 1) + corps;
+        return '  '.repeat(n[i] + 1) + (bords ? bords[0] + texteBorde(texte) + bords[1] : enc(texte, NU));
       })];
     },
     analyser(lignes) {
@@ -455,11 +522,9 @@
         const retrait = brute.length - brute.trimStart().length;
         while (pile.length && pile.at(-1) >= retrait) pile.pop();
         if (m.idees.length && !pile.length) return NON('une carte mentale n’a qu’une racine');
-        const forme = /^[^()[\]{}:]*(?:(\(\()(.+)\)\)|(\[)(.+)\]|(\()(.+)\))$/.exec(ligne);
-        const brut = forme ? forme[2] ?? forme[4] ?? forme[6] : ligne;
-        const entreGuillemets = /^"[^"]*"$/.test(brut.trim());
-        if (/^:::?/.test(ligne) || (!entreGuillemets && /[()[\]{}`"]/.test(brut))) return nonGere(ligne);
-        m.idees.push({ texte: sansGuillemets(brut), niveau: pile.length, forme: !forme ? 'simple' : forme[1] ? 'cercle' : forme[3] ? 'rectangle' : 'arrondi' });
+        const idee = lireIdee(ligne);
+        if (!idee) return nonGere(ligne);
+        m.idees.push({ texte: idee.texte, niveau: pile.length, forme: idee.forme });
         pile.push(retrait);
       }
       return { ok: true, modele: m };
@@ -476,7 +541,7 @@
   const estVide = (modele) => !modele[typeDe(modele).listes[0].cle].length;
 
   function analyser(source) {
-    const lignes = String(source).replace(/\r/g, '').split('\n');
+    const lignes = String(source).replaceAll('\r', '').split('\n');
     if (lignes.some((l) => /^\s*%%\{/.test(l)) || lignes.find((l) => l.trim())?.trim() === '---') return NON('réglages propres au diagramme (thème, configuration)');
     if (lignes.some((l) => /^\s*%%/.test(l))) return NON('commentaire (%%) qui serait perdu');
     const k = lignes.findIndex((l) => l.trim());
@@ -532,16 +597,18 @@
     return [...(champ.extra || []), ...possibles.map((e) => [e.id, (champ.avant || '') + nomDe(e)])];
   }
 
+  // Un élément cité vient de disparaître : la mention facultative s'efface, l'élément qui en dépend disparaît.
+  function oublier(modele, liste, champ, id) {
+    if (!champ.facultatif) { modele[liste] = modele[liste].filter((e) => e[champ.cle] !== id); return; }
+    for (const e of modele[liste]) if (e[champ.cle] === id) e[champ.cle] = '';
+  }
+
   // Retire un élément, et ce qui n'a plus de sens sans lui.
   function supprimer(modele, cle, index) {
     const [retire] = modele[cle].splice(index, 1);
     if (!retire) return;
-    const type = typeDe(modele);
-    for (const l of type.listes) {
-      for (const c of l.champs) {
-        if (c.genre !== 'ref' || c.vers !== cle) continue;
-        if (c.facultatif) { for (const e of modele[l.cle]) if (e[c.cle] === retire.id) e[c.cle] = ''; } else modele[l.cle] = modele[l.cle].filter((e) => e[c.cle] !== retire.id);
-      }
+    for (const l of typeDe(modele).listes) {
+      for (const c of l.champs) if (c.genre === 'ref' && c.vers === cle) oublier(modele, l.cle, c, retire.id);
     }
     normaliser(modele, retire);
   }

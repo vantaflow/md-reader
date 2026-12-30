@@ -140,7 +140,7 @@ const commande = (id) => h.js(`window.commands.run(${JSON.stringify(id)})`);
   check('HTML riche — text/plain de la sélection : le Markdown de la sélection', texte === 'Texte avec **gras** et `code`.', JSON.stringify(texte));
 
   // Formules et diagrammes : en images, avec leur texte de remplacement, lisibles par un logiciel de courrier.
-  const riche = ['# Mesures', '', 'La formule $x_i^2$ dans le texte.', '', '$$\\sum_{i=0}^n \\frac{x_i}{\\sqrt{2}} \\tag{7}$$', '',
+  const riche = ['# Mesures', '', 'La formule $x_i^2$ dans le texte.', '', String.raw`$$\sum_{i=0}^n \frac{x_i}{\sqrt{2}} \tag{7}$$`, '',
     '```mermaid', 'flowchart LR', '  A[Début] --> B{Choix ?}', '```', '', '```mermaid', 'pas un diagramme', '```', ''].join('\n');
   await poserDoc(riche, 0, 0);
   await commande('edition:copier-html-riche');
@@ -149,7 +149,7 @@ const commande = (id) => h.js(`window.commands.run(${JSON.stringify(id)})`);
   const copiees = [...html.matchAll(/<img [^>]*>/g)].map((m) => m[0]);
   const attribut = (balise, nom) => (new RegExp(` ${nom}="([^"]*)"`).exec(balise) || [])[1] || '';
   check('HTML riche — deux formules et un diagramme : trois images PNG', copiees.length === 3 && copiees.every((i) => attribut(i, 'src').startsWith('data:image/png;base64,')), String(copiees.length));
-  check('HTML riche — les formules gardent leur code en texte de remplacement', attribut(copiees[0] || '', 'alt') === 'x_i^2' && attribut(copiees[1] || '', 'alt').includes('\\frac{x_i}'), copiees.map((i) => attribut(i, 'alt')).join(' | '));
+  check('HTML riche — les formules gardent leur code en texte de remplacement', attribut(copiees[0] || '', 'alt') === 'x_i^2' && attribut(copiees[1] || '', 'alt').includes(String.raw`\frac{x_i}`), copiees.map((i) => attribut(i, 'alt')).join(' | '));
   check('HTML riche — images aux dimensions d’affichage écrites', copiees.every((i) => Number(attribut(i, 'width')) > 5 && Number(attribut(i, 'height')) > 5), copiees.map((i) => attribut(i, 'width') + '×' + attribut(i, 'height')).join(' '));
   check('HTML riche — formule dans la ligne : alignée sur le texte', /La formule <img [^>]*vertical-align:-\d+px[^>]*> dans le texte\./.test(html));
   check('HTML riche — formule seule : centrée', /<p align="center"[^>]*text-align: ?center[^>]*>\s*<img /.test(html));

@@ -522,39 +522,43 @@
       return etiquette;
     }
 
+    // Une ligne : les champs d'un élément, puis monter, descendre et supprimer.
+    function dessinerLigne(l, element, i) {
+      const ligne = el('div', 'dg-ligne grille');
+      ligne.style.gridTemplateColumns = l.champs.map((c) => (c.court ? '68px' : COLONNES[c.genre])).join(' ') + ' auto';
+      for (const champ of l.champs) {
+        const controle = champ.genre === 'niveau' ? niveau(champ, element) : saisie(champ, element);
+        controle.dataset.liste = l.cle;
+        controle.dataset.index = String(i);
+        const place = champEtiquete(champ, controle);
+        if (champ.si && !champ.si(element)) place.classList.add('sans-objet');
+        if (champ.cle === 'texte' && element.niveau) place.style.marginLeft = Math.min(8, element.niveau) * 16 + 'px';
+        ligne.appendChild(place);
+      }
+      const actions = el('span', 'dg-actions');
+      const deplacer = (pas) => () => { ML.deplacer(modele, l.cle, i, pas); redessiner(); aChange(); };
+      const sup = bouton('✕', 'Supprimer', () => { ML.supprimer(modele, l.cle, i); redessiner(); aChange(); });
+      sup.dataset.action = 'supprimer';
+      actions.append(bouton('↑', 'Monter', deplacer(-1), i > 0), bouton('↓', 'Descendre', deplacer(1), i < modele[l.cle].length - 1), sup);
+      ligne.appendChild(actions);
+      return ligne;
+    }
+
+    function ajouterA(l) {
+      if (!ML.ajouter(modele, l.cle)) return;
+      redessiner();
+      aChange();
+      const champs = [...racine.querySelectorAll(`#dg-liste-${l.cle} .dg-ligne:last-of-type input[type=text]`)];
+      const cible = champs.find((c) => ['texte', 'nom', 'periode'].includes(c.dataset.champ)) || champs[0];
+      if (cible) { cible.focus(); cible.select(); }
+    }
+
     function dessinerListe(l) {
       const zone = el('div', 'dg-liste');
       zone.id = 'dg-liste-' + l.cle;
       zone.appendChild(el('h4', undefined, l.titre));
-      const elements = modele[l.cle];
-      elements.forEach((element, i) => {
-        const ligne = el('div', 'dg-ligne grille');
-        ligne.style.gridTemplateColumns = l.champs.map((c) => (c.court ? '68px' : COLONNES[c.genre])).join(' ') + ' auto';
-        for (const champ of l.champs) {
-          const controle = champ.genre === 'niveau' ? niveau(champ, element) : saisie(champ, element);
-          controle.dataset.liste = l.cle;
-          controle.dataset.index = String(i);
-          const place = champEtiquete(champ, controle);
-          if (champ.si && !champ.si(element)) place.classList.add('sans-objet');
-          if (champ.cle === 'texte' && element.niveau) place.style.marginLeft = Math.min(8, element.niveau) * 16 + 'px';
-          ligne.appendChild(place);
-        }
-        const actions = el('span', 'dg-actions');
-        const deplacer = (pas) => () => { ML.deplacer(modele, l.cle, i, pas); redessiner(); aChange(); };
-        const sup = bouton('✕', 'Supprimer', () => { ML.supprimer(modele, l.cle, i); redessiner(); aChange(); });
-        sup.dataset.action = 'supprimer';
-        actions.append(bouton('↑', 'Monter', deplacer(-1), i > 0), bouton('↓', 'Descendre', deplacer(1), i < elements.length - 1), sup);
-        ligne.appendChild(actions);
-        zone.appendChild(ligne);
-      });
-      const ajout = bouton('＋ ' + l.ajouter, 'Ajouter : ' + l.ajouter.toLowerCase(), () => {
-        if (!ML.ajouter(modele, l.cle)) return;
-        redessiner();
-        aChange();
-        const champs = racine.querySelectorAll(`#dg-liste-${l.cle} .dg-ligne:last-of-type input[type=text]`);
-        const cible = [...champs].find((c) => c.dataset.champ === 'texte' || c.dataset.champ === 'nom' || c.dataset.champ === 'periode') || champs[0];
-        if (cible) { cible.focus(); cible.select(); }
-      });
+      modele[l.cle].forEach((element, i) => zone.appendChild(dessinerLigne(l, element, i)));
+      const ajout = bouton('＋ ' + l.ajouter, 'Ajouter : ' + l.ajouter.toLowerCase(), () => ajouterA(l));
       ajout.id = 'dg-ajouter-' + l.cle;
       zone.appendChild(ajout);
       return zone;
@@ -573,7 +577,10 @@
       }
       for (const l of type.listes) racine.appendChild(dessinerListe(l));
       racine.scrollTop = defilement;
-      if (avant && avant.champ) racine.querySelector(`[data-champ="${avant.champ}"]${avant.liste ? `[data-liste="${avant.liste}"][data-index="${avant.index}"]` : ':not([data-liste])'}`)?.focus();
+      if (avant?.champ) {
+        const place = avant.liste ? `[data-liste="${avant.liste}"][data-index="${avant.index}"]` : ':not([data-liste])';
+        racine.querySelector(`[data-champ="${avant.champ}"]${place}`)?.focus();
+      }
     }
 
     redessiner();

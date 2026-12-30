@@ -103,7 +103,8 @@
   // Enveloppe le fragment dans un conteneur qui porte la police de base : les
   // clients de courrier héritent mieux d'un <div> stylé que d'un fragment nu.
   function enveloppe(fragment) {
-    return `<div style="${echapperAttr(`font-family:${POLICE};font-size:14px;line-height:1.5;color:#222222;`)}">${fragment}</div>`;
+    const style = echapperAttr(`font-family:${POLICE};font-size:14px;line-height:1.5;color:#222222;`);
+    return `<div style="${style}">${fragment}</div>`;
   }
 
   function versHtmlRiche(htmlRendu) { return enveloppe(inliner(htmlRendu)); }

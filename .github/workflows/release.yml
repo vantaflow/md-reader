@@ -72,6 +72,9 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      # Pour les notes de version (notes/<étiquette>.md), que l'application affiche.
+      - uses: actions/checkout@v7
+
       - uses: actions/download-artifact@v8
         with:
           path: artifacts
@@ -94,8 +97,10 @@ jobs:
           api="https://api.github.com/repos/$GITHUB_REPOSITORY"
           id=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" "$api/releases/tags/$TAG" | jq -r '.id // empty')
           if [ -z "$id" ]; then
+            notes="notes/$TAG.md"
+            [ -f "$notes" ] || notes=/dev/null
             id=$(curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" \
-              "$api/releases" -d "$(jq -n --arg t "$TAG" '{tag_name:$t, name:$t}')" | jq -r .id)
+              "$api/releases" -d "$(jq -n --arg t "$TAG" --rawfile b "$notes" '{tag_name:$t, name:$t, body:$b}')" | jq -r .id)
           fi
           echo "Release id: $id"
 

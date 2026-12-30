@@ -34,7 +34,7 @@ Construit avec [Electron](https://www.electronjs.org/) + [CodeMirror 6](https://
 
 ## 🆕 Nouveautés
 
-**Prochaine version — socle à jour**
+**1.11.0 — socle à jour**
 - **Electron 45** (au lieu de 32, qui ne recevait plus de correctifs de sécurité) et composants mis à jour. **macOS 13 ou plus récent** est désormais nécessaire
 - Les fenêtres « Ouvrir » repartent du dernier dossier utilisé
 - « À propos » : le lien vers le dépôt fonctionne de nouveau
@@ -316,10 +316,10 @@ La liste complète est aussi dans **Aide → Raccourcis clavier**, générée de
 
 Les installateurs sont disponibles dans l'onglet [Releases](../../releases) du dépôt :
 
-- **macOS** : `MD.Reader-<version>-arm64.dmg` (Apple Silicon) ou `MD.Reader-<version>-x64.dmg` (Intel). Après la 1.10.0 : macOS 13 ou plus récent
+- **macOS** : `MD.Reader-<version>-arm64.dmg` (Apple Silicon) ou `MD.Reader-<version>-x64.dmg` (Intel). Depuis la 1.11.0 : macOS 13 ou plus récent (sinon, garder la [1.10.0](https://github.com/vantaflow/md-reader/releases/tag/v1.10.0))
 - **Windows** : `MD.Reader.Setup.<version>.exe` (installateur NSIS)
 
-Dernière version : [v1.10.0](https://github.com/vantaflow/md-reader/releases/latest). L'application n'est pas signée par Apple : au premier lancement sur macOS, faites clic droit → **Ouvrir** (ou `xattr -dr com.apple.quarantine "/Applications/MD Reader.app"`).
+Dernière version : [v1.11.0](https://github.com/vantaflow/md-reader/releases/latest). L'application n'est pas signée par Apple : au premier lancement sur macOS, faites clic droit → **Ouvrir** (ou `xattr -dr com.apple.quarantine "/Applications/MD Reader.app"`).
 
 ### Pré-requis (build depuis les sources)
 

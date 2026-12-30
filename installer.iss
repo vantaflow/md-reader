@@ -2,7 +2,7 @@
 ; Builds a single-file installer that registers .md file association.
 
 #define MyAppName "MD Reader"
-#define MyAppVersion "1.10.0"
+#define MyAppVersion "1.11.0"
 #define MyAppPublisher "Vanta Flow"
 #define MyAppURL "https://github.com/vantaflow/md-reader"
 #define MyAppExeName "MD Reader.exe"

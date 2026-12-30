@@ -26,6 +26,9 @@ function remonterTitres(unites, debut, i) {
 // Hauteur de l'en-tête à répéter quand la page commence par cette unité : la suite d'un tableau coupé.
 const enteteRepete = (unite) => (unite && !unite.premier && unite.entete) || 0;
 
+// Place prise par les unités de `debut` à `i`, marge du haut et en-tête répété compris.
+const hauteurOccupee = (unites, debut, i) => (unites[debut].margeHaut || 0) + enteteRepete(unites[debut]) + unites[i].bas - unites[debut].haut;
+
 // En tête du document ou juste après une feuille allongée, la page est déjà neuve : un saut n'en ajoute pas.
 const pageDejaNeuve = (pages) => !pages.length || pages.at(-1).longue;
 
@@ -33,11 +36,10 @@ const pageDejaNeuve = (pages) => !pages.length || pages.at(-1).longue;
 export function decouper(unites, { utile }) {
   const pages = [];
   let debut = 0;
-  const entete = () => enteteRepete(unites[debut]);
-  const occupe = (i) => (unites[debut].margeHaut || 0) + entete() + unites[i].bas - unites[debut].haut;
+  const occupe = (i) => hauteurOccupee(unites, debut, i);
   const tient = (i) => occupe(i) <= utile - GARDE_PX && occupe(i) + (unites[i].marge || 0) <= utile + TOLERANCE_PX;
   const fermer = (fin, longue = false) => {
-    pages.push({ debut, fin, entete: entete(), contenu: fin > debut ? occupe(fin - 1) : 0, longue });
+    pages.push({ debut, fin, entete: enteteRepete(unites[debut]), contenu: fin > debut ? occupe(fin - 1) : 0, longue });
     debut = fin;
   };
   let i = 0;
@@ -52,10 +54,11 @@ export function decouper(unites, { utile }) {
       fermer(i + 1, true); // seul et trop haut : une feuille allongée
       i += 1;
     } else {
-      const coupe = remonterTitres(unites, debut, i);
-      fermer(coupe);
+      const bloc = i;
+      i = remonterTitres(unites, debut, bloc);
+      fermer(i);
       // Le bloc ne tient pas non plus sous ses titres : ils partagent une feuille allongée.
-      if (coupe < i && !tient(i)) { i += 1; fermer(i, true); } else i = coupe;
+      if (i < bloc && !tient(bloc)) { i = bloc + 1; fermer(i, true); }
     }
   }
   // Un document vide a une page ; un saut de page final en ouvre une.

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, Menu, shell, session, clipboard } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell, session, clipboard, ClipboardItem } = require('electron');
 const fs = require('fs/promises');
 const { existsSync } = require('fs');
 const path = require('path');
@@ -12,10 +12,10 @@ const presse = require('./presse-papiers.js');
 const { lireFichierImport } = require('./importation.js');
 const historique = require('./historique.js');
 const miseajour = require('./miseajour.js');
-const { lireSnippets, ecrireSnippets, listerMdRelatifs, scannerTags, trouverRetroliens, apercuRemplacement, appliquerRemplacement } = require('./donnees.js');
+const { dossierDeDepart, lireSnippets, ecrireSnippets, listerMdRelatifs, scannerTags, trouverRetroliens, apercuRemplacement, appliquerRemplacement } = require('./donnees.js');
 
 // Dépôt ouvert par « À propos » : adresse fixe, jamais fournie par le renderer.
-const URL_DEPOT = 'https://github.com/vantaflow/md-to-pdf-app';
+const URL_DEPOT = `https://github.com/${miseajour.DEPOT}`;
 
 let mainWindow;
 let watcher = null;
@@ -63,6 +63,15 @@ function noterRecent(chemin) {
   if (recents.join('\n') === avant) return;
   memoriserRecents();
   construireMenu();
+}
+
+// Fenêtre « Ouvrir » : part du dernier dossier utilisé et le retient.
+let dernierDossier = null;
+async function choisirFichiers(options) {
+  const choix = await dialog.showOpenDialog(mainWindow, { defaultPath: dossierDeDepart(dernierDossier, recents), ...options });
+  const [premier] = choix.filePaths;
+  if (!choix.canceled && premier) dernierDossier = options.properties.includes('openDirectory') ? premier : path.dirname(premier);
+  return choix;
 }
 
 function effacerRecents() {
@@ -277,7 +286,7 @@ ipcMain.handle('app:open-repo', () => shell.openExternal(URL_DEPOT));
 ipcMain.handle('recent:add', (_e, chemin) => { if (typeof chemin === 'string' && MD_EXT_RE.test(chemin)) noterRecent(chemin); });
 
 ipcMain.handle('file:open', async () => {
-  const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+  const { canceled, filePaths } = await choisirFichiers({
     filters: [{ name: 'Markdown', extensions: ['md', 'markdown', 'txt'] }],
     properties: ['openFile', 'multiSelections'],
   });
@@ -309,7 +318,7 @@ ipcMain.handle('file:save', async (_e, { filePath, content, defaultPath }) => {
 });
 
 ipcMain.handle('folder:open', async () => {
-  const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+  const { canceled, filePaths } = await choisirFichiers({
     properties: ['openDirectory'],
   });
   if (canceled || !filePaths[0]) return null;
@@ -532,7 +541,7 @@ ipcMain.handle('file:export-pdf-to', async (_e, { html, chemin, options }) => {
 });
 
 ipcMain.handle('folder:list-markdown', async () => {
-  const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+  const { canceled, filePaths } = await choisirFichiers({
     properties: ['openDirectory'],
     title: 'Dossier à exporter en PDF',
   });
@@ -712,8 +721,8 @@ ipcMain.handle('folder:replace-apply', canalDossier((racine, c) => appliquerRemp
 // ─── Export et partage (1.9.0) ──────────────────────────────────────────────
 // « Copier en HTML riche » : le renderer fournit le HTML aux styles en ligne et
 // le Markdown source ; seul le presse-papiers est touché, jamais le disque.
-ipcMain.handle('presse-papiers:ecrire-html', (_e, charge) => {
-  try { return presse.ecrireHtml(clipboard, charge); }
+ipcMain.handle('presse-papiers:ecrire-html', async (_e, charge) => {
+  try { return await presse.ecrireHtml({ clipboard, ClipboardItem }, charge); }
   catch (e) { return { erreur: e.message }; }
 });
 
@@ -738,7 +747,7 @@ ipcMain.handle('file:export-epub', async (_e, { octets, defaultName } = {}) => {
 // lecture est bornée à 50 Mo (importation.js). Le renderer convertit en Markdown.
 // Renvoie { nom, type, octets }, { erreur } ou null si annulé.
 ipcMain.handle('file:import', async () => {
-  const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+  const { canceled, filePaths } = await choisirFichiers({
     title: 'Importer un document',
     filters: [{ name: 'Documents Word et HTML', extensions: ['docx', 'html', 'htm'] }],
     properties: ['openFile'],

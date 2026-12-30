@@ -67,7 +67,7 @@
     const version = el('span', '…');
     version.id = 'apropos-version';
     window.api.version().then((v) => { version.textContent = v; }).catch(() => { version.textContent = 'inconnue'; });
-    const lien = el('a', 'github.com/vantaflow/md-to-pdf-app');
+    const lien = el('a', 'github.com/vantaflow/md-reader');
     lien.id = 'apropos-depot';
     lien.setAttribute('role', 'link');
     lien.addEventListener('click', (e) => { e.preventDefault(); window.api.ouvrirDepot(); });

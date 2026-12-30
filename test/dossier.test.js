@@ -60,3 +60,10 @@ test('listerMdRelatifs : comportement conservé', async () => {
   assert.equal(r.fichiers.includes('.cache/d.md'), false);
   assert.equal(r.fichiers.includes('e.txt'), false);
 });
+
+test('dossier de départ des fenêtres « Ouvrir » : le dernier utilisé, sinon celui du document le plus récent', () => {
+  const doc = path.join(path.sep, 'docs', 'notes', 'a.md');
+  assert.equal(donnees.dossierDeDepart(path.join(path.sep, 'x'), [doc]), path.join(path.sep, 'x'));
+  assert.equal(donnees.dossierDeDepart(null, [doc, path.join(path.sep, 'autre', 'b.md')]), path.dirname(doc));
+  assert.equal(donnees.dossierDeDepart(null, []), undefined);
+});

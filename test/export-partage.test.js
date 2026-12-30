@@ -107,16 +107,23 @@ test('HTML riche : un style existant garde le dernier mot ; enveloppe stylée', 
   assert.match(riche.versHtmlRiche('<p>x</p>'), /^<div style="font-family:/);
 });
 
-test('presse-papiers : écrit le HTML et le texte, refuse le reste', () => {
+test('presse-papiers : écrit le HTML et le texte, refuse le reste', async () => {
   const appels = [];
-  const faux = { write: (c) => appels.push(c) };
-  assert.equal(presse.ecrireHtml(faux, { html: '<p>a</p>', text: 'a' }), true);
-  assert.deepEqual(appels, [{ html: '<p>a</p>', text: 'a' }]);
-  assert.throws(() => presse.ecrireHtml(faux, null), /invalide/);
-  assert.throws(() => presse.ecrireHtml(faux, { html: 3, text: 'a' }), /chaînes/);
-  assert.throws(() => presse.ecrireHtml(faux, { html: ' ', text: '' }), /Rien à copier/);
-  assert.throws(() => presse.ecrireHtml(faux, { html: 'x'.repeat(presse.MAX_HTML + 1), text: 'a' }), /volumineux/);
-  assert.equal(appels.length, 1);
+  class FauxElement { constructor(contenu) { this.contenu = contenu; } }
+  const faux = { clipboard: { write: async (elements) => { appels.push(elements.map((e) => e.contenu)); } }, ClipboardItem: FauxElement };
+  assert.equal(await presse.ecrireHtml(faux, { html: '<p>a</p>', text: 'a', 'text/uri-list': 'file:///etc/passwd' }), true);
+  assert.equal(await presse.ecrireHtml(faux, { html: ' ', text: 'seul' }), true);
+  assert.deepEqual(appels, [[{ 'text/html': '<p>a</p>', 'text/plain': 'a' }], [{ 'text/plain': 'seul' }]]);
+  await assert.rejects(presse.ecrireHtml(faux, null), /invalide/);
+  await assert.rejects(presse.ecrireHtml(faux, { html: 3, text: 'a' }), /chaînes/);
+  await assert.rejects(presse.ecrireHtml(faux, { html: ' ', text: '' }), /Rien à copier/);
+  await assert.rejects(presse.ecrireHtml(faux, { html: 'x'.repeat(presse.MAX_HTML + 1), text: 'a' }), /volumineux/);
+  assert.equal(appels.length, 2);
+});
+
+test('presse-papiers : un échec d’écriture remonte à l’appelant', async () => {
+  const faux = { clipboard: { write: async () => { throw new Error('refusé par le système'); } }, ClipboardItem: class {} };
+  await assert.rejects(presse.ecrireHtml(faux, { html: '<p>a</p>', text: 'a' }), /refusé par le système/);
 });
 
 test('CSS perso : @import retiré (aucun chargement réseau depuis un export)', () => {

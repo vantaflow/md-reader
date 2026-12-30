@@ -242,4 +242,9 @@ async function appliquerRemplacement(dossier, parametres, selection) {
   return { modifies, sautes };
 }
 
-module.exports = { lireSnippets, ecrireSnippets, listerMdRelatifs, scannerTags, trouverRetroliens, apercuRemplacement, appliquerRemplacement, FICHIER_SNIPPETS, PROFONDEUR_MAX, FICHIERS_MAX };
+// Dossier où s'ouvrent les fenêtres « Ouvrir » : depuis Electron 43, le système ne retient plus le dernier.
+function dossierDeDepart(dernier, recents) {
+  return dernier || (recents[0] ? path.dirname(recents[0]) : undefined);
+}
+
+module.exports = { dossierDeDepart, lireSnippets, ecrireSnippets, listerMdRelatifs, scannerTags, trouverRetroliens, apercuRemplacement, appliquerRemplacement, FICHIER_SNIPPETS, PROFONDEUR_MAX, FICHIERS_MAX };

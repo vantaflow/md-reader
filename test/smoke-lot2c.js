@@ -10,7 +10,7 @@
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { clipboard, BrowserWindow } = require('electron');
+const { clipboard, ClipboardItem, BrowserWindow } = require('electron');
 const JSZip = require('jszip');
 const { pdfOptions } = require('../pdf.js');
 const { creerHarnais } = require('./helpers.js');
@@ -59,8 +59,8 @@ const commande = (id) => h.js(`window.commands.run(${JSON.stringify(id)})`);
         sortie.pdf.push(f);
         return f;
       },
-      'presse-papiers:ecrire-html': (_e, charge) => {
-        try { return presse.ecrireHtml(clipboard, charge); } catch (e) { return { erreur: e.message }; }
+      'presse-papiers:ecrire-html': async (_e, charge) => {
+        try { return await presse.ecrireHtml({ clipboard, ClipboardItem }, charge); } catch (e) { return { erreur: e.message }; }
       },
     },
   });
@@ -108,14 +108,21 @@ const commande = (id) => h.js(`window.commands.run(${JSON.stringify(id)})`);
   await h.js(`window.mdrSettings.set('exportCssPerso', ''); true`);
 
   // ─── Tâche 14b : copier en HTML riche ──────────────────────────────────────
-  const avant = { texte: clipboard.readText(), html: clipboard.readHTML() };
+  const lireHtml = async () => {
+    for (const element of await clipboard.read()) {
+      if (element.types.includes('text/html')) return (await element.getType('text/html')).text();
+    }
+    return '';
+  };
+  // La copie passe par le renderer puis par le système : on attend qu'elle arrive.
+  const htmlCopie = (convient) => h.jusqua(lireHtml, convient);
+  const avant = { texte: await clipboard.readText(), html: await lireHtml() };
   const img = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
   const source = `# Rapport\n\nTexte avec **gras** et \`code\`.\n\n| Nom | Valeur |\n|-----|--------|\n| a | 1 |\n\n\`\`\`js\nlet x = 1;\n\`\`\`\n\n![logo](${img})\n`;
   await poserDoc(source, 0, 0);
   await commande('edition:copier-html-riche');
-  await pause(500);
-  let html = clipboard.readHTML();
-  let texte = clipboard.readText();
+  let html = await htmlCopie((lu) => lu.includes('Rapport'));
+  let texte = await clipboard.readText();
   check('HTML riche — sans sélection, le document entier est copié (text/html)', /<h1[^>]*>Rapport<\/h1>/.test(html) && /<strong>gras<\/strong>/.test(html));
   check('HTML riche — tableau avec bordures en ligne', /<table[^>]*border/.test(html) && /<td[^>]*style="[^"]*border:1px solid/.test(html) && /<th[^>]*style="[^"]*border:1px solid/.test(html), html.slice(0, 300));
   check('HTML riche — code (ligne et bloc) et titres stylés en ligne', /<pre[^>]*style="[^"]*background-color/.test(html) && /<code[^>]*style="/.test(html) && /<h1[^>]*style="[^"]*font-size/.test(html));
@@ -127,26 +134,25 @@ const commande = (id) => h.js(`window.commands.run(${JSON.stringify(id)})`);
   const fin = source.indexOf('.\n', debut) + 1;
   await poserDoc(source, debut, fin);
   await commande('edition:copier-html-riche');
-  await pause(500);
-  html = clipboard.readHTML();
-  texte = clipboard.readText();
+  html = await htmlCopie((lu) => lu.includes('gras') && !lu.includes('Rapport'));
+  texte = await clipboard.readText();
   check('HTML riche — avec sélection, seule la sélection est copiée', html.includes('gras') && !html.includes('Rapport') && !/<table/.test(html));
   check('HTML riche — text/plain de la sélection : le Markdown de la sélection', texte === 'Texte avec **gras** et `code`.', JSON.stringify(texte));
 
   // Front-matter exclu de la copie du document entier ; document vide : rien n'est copié.
-  clipboard.writeText('témoin');
+  await clipboard.writeText('témoin');
   await poserDoc('');
   await commande('edition:copier-html-riche');
   await pause(300);
-  check('HTML riche — un document vide ne modifie pas le presse-papiers', clipboard.readText() === 'témoin');
+  check('HTML riche — un document vide ne modifie pas le presse-papiers', (await clipboard.readText()) === 'témoin');
   await poserDoc('---\ntitle: T\n---\n\nCorps seul\n');
   await commande('edition:copier-html-riche');
-  await pause(400);
-  check('HTML riche — le front-matter n’est pas rendu dans le HTML', clipboard.readHTML().includes('Corps seul') && !clipboard.readHTML().includes('title: T'));
+  html = await htmlCopie((lu) => lu.includes('Corps seul'));
+  check('HTML riche — le front-matter n’est pas rendu dans le HTML', html.includes('Corps seul') && !html.includes('title: T'));
   check('HTML riche — IPC : un contenu invalide est refusé sans exception', await h.js(`window.api.ecrirePresseHtml({ html: 3, text: 'x' }).then((r) => !!r.erreur)`));
 
   // Restauration du presse-papiers de l'utilisateur.
-  if (avant.html) clipboard.write({ html: avant.html, text: avant.texte }); else clipboard.writeText(avant.texte);
+  if (avant.html) await clipboard.write([new ClipboardItem({ 'text/html': avant.html, 'text/plain': avant.texte })]); else await clipboard.writeText(avant.texte);
 
 
   // ─── Tâche 15a : export EPUB ───────────────────────────────────────────────

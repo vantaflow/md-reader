@@ -21,22 +21,22 @@ jobs:
         os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci || npm install
+        run: npm ci
 
       - name: Bundle renderer
         run: npm run bundle
 
       - name: Smoke test
         if: matrix.os == 'macos-latest'
-        run: npx electron test/smoke.js
+        run: node test/essais.js smoke
 
       # ---------- macOS: DMG arm64 + x64 ----------
       - name: Build macOS DMG (arm64 + x64)
@@ -47,7 +47,7 @@ jobs:
 
       - name: Upload macOS artifacts
         if: matrix.os == 'macos-latest'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mac
           path: dist/*.dmg
@@ -61,7 +61,7 @@ jobs:
 
       - name: Upload Windows artifacts
         if: matrix.os == 'windows-latest'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: win
           path: |
@@ -72,18 +72,15 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
 
       - name: Resolve tag
         id: tag
-        run: |
-          if [ -n "${{ github.event.inputs.tag }}" ]; then
-            echo "tag=${{ github.event.inputs.tag }}" >> $GITHUB_OUTPUT
-          else
-            echo "tag=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
-          fi
+        env:
+          SAISI: ${{ github.event.inputs.tag }}
+        run: echo "tag=${SAISI:-${GITHUB_REF#refs/tags/}}" >> "$GITHUB_OUTPUT"
 
       # Neither softprops/action-gh-release ("Error creating asset temp dir") nor
       # `gh release upload` (hangs indefinitely) could attach a 130 MB DMG, so the

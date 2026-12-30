@@ -45,8 +45,8 @@ function creerHarnais({ delaiMs = DELAI_MAX_MS } = {}) {
     for (const [canal, fn] of Object.entries({ ...parDefaut, ...stubs })) stub(canal, fn);
     win = new BrowserWindow({ show: false, webPreferences: { preload: path.join(racine, 'preload.js') } });
     // Les erreurs du renderer sont rapportées : un script cassé ne doit pas passer inaperçu.
-    win.webContents.on('console-message', (_e, niveau, message) => {
-      if (niveau >= 3) console.log('  [renderer] ' + message.slice(0, 300));
+    win.webContents.on('console-message', ({ level, message }) => {
+      if (level === 'error') console.log('  [renderer] ' + message.slice(0, 300));
     });
     await charger();
     return win;
@@ -72,6 +72,19 @@ function creerHarnais({ delaiMs = DELAI_MAX_MS } = {}) {
     return JSON.parse(await js(`JSON.stringify((${code}))`));
   }
 
+  // Relit une valeur jusqu'à ce qu'elle convienne, 5 s au plus, et rend la dernière lue : à `check` d'en juger.
+  // À préférer à une pause fixe : le défilement, le thème système ou l'état d'un bouton suivent l'action avec un
+  // retard qui dépend de la machine (fenêtre cachée, serveur d'intégration chargé).
+  async function jusqua(lire, convient, { delaiMs = 5000 } = {}) {
+    const fin = Date.now() + delaiMs;
+    let valeur = await lire();
+    while (!convient(valeur) && Date.now() < fin) {
+      await attendre(50);
+      valeur = await lire();
+    }
+    return valeur;
+  }
+
   function terminer() {
     const echecs = resultats.filter((r) => !r.ok);
     console.log(`\n${resultats.length - echecs.length}/${resultats.length} checks passed`);
@@ -87,7 +100,7 @@ function creerHarnais({ delaiMs = DELAI_MAX_MS } = {}) {
   }
 
   return {
-    racine, check, demarrer, recharger, attendre, js, jsonJs, stub, terminer, erreurFatale,
+    racine, check, demarrer, recharger, attendre, jusqua, js, jsonJs, stub, terminer, erreurFatale,
     get win() { return win; },
     get dossierDonnees() { return dossierDonnees; },
   };

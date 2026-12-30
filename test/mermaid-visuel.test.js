@@ -98,14 +98,26 @@ test('organigramme non reconnu : sous-graphe, style, forme exotique, liens multi
     'flowchart TD\n  A[[Sous-routine]] --> B',
     'flowchart TD\n  A --> B & C',
     'flowchart TD\n  A --o B',
-    'pie title Pets\n  "Dogs" : 386',
-    'gantt\n  title x',
+    'gitGraph\n  commit',
     '',
   ]) {
     const r = MV.analyser(code);
     assert.equal(r.ok, false, code);
     assert.ok(r.raison && r.raison.length > 3);
   }
+});
+
+test('les autres types passent par mermaid-listes, avec la même interface', () => {
+  assert.equal(MV.TYPES.length, 11);
+  for (const [type] of MV.TYPES) {
+    const m = MV.modeleVide(type);
+    assert.equal(m.type, type);
+    assert.equal(MV.estVide(m), false);
+    const lu = MV.analyser(MV.generer(m));
+    assert.ok(lu.ok, `${type} : ${lu.raison}`);
+    assert.equal(lu.modele.type, type);
+  }
+  assert.equal(MV.analyser('pie title Animaux\n  "Chiens" : 386').modele.parts[0].valeur, 386);
 });
 
 test('séquence : génération et relecture', () => {

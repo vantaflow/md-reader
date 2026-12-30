@@ -1,7 +1,8 @@
 // Éditeur de diagramme Mermaid visuel (sans code). Une modale à deux volets :
 // à gauche le canevas (organigramme : nœuds déplaçables, liens, formes ; séquence :
 // listes de participants et de messages), à droite les propriétés de la sélection
-// et l'aperçu Mermaid en direct. Le code est généré et relu par
+// et l'aperçu Mermaid en direct. Les autres types (Gantt, classes, carte mentale…) se remplissent par
+// listes, décrites dans renderer/lib/mermaid-listes.js. Le code est généré et relu par
 // renderer/lib/mermaid-visuel.js ; ici il n'y a que l'interface.
 //
 // Points d'entrée : commande `diagramme:nouveau` (menu Format, palette, barre
@@ -10,6 +11,7 @@
 // lecture seule avec un message, sans jamais être réécrit.
 (() => {
   const MV = window.mdrMermaid;
+  const ML = window.mdrMermaidListes;
   const el = (tag, classe, texte) => { const e = document.createElement(tag); if (classe) e.className = classe; if (texte !== undefined) e.textContent = texte; return e; };
   const NS = 'http://www.w3.org/2000/svg';
   const svgEl = (tag, attrs = {}) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
@@ -443,6 +445,143 @@
     return { racine, props, api: { dessiner } };
   }
 
+  // ───────────────────────── Éditeur en listes (tous les autres types) ─────────────────────────
+
+  // Place d'un champ dans la grille d'une ligne, d'après son genre.
+  const COLONNES = { texte: 'minmax(84px, 2fr)', lignes: 'minmax(170px, 3fr)', choix: 'minmax(72px, 1fr)', ref: 'minmax(84px, 1fr)', nombre: '72px', date: '116px', niveau: '62px' };
+
+  function editeurListes(modele, { aChange }) {
+    const type = ML.typeDe(modele);
+    const racine = el('div', 'dg-editeur listes');
+    const props = el('div', 'dg-props vide'); // tout se règle dans les listes
+
+    const bouton = (libelle, titre, action, actif = true) => {
+      const b = el('button', 'dg-btn', libelle);
+      b.type = 'button'; b.title = titre; b.setAttribute('aria-label', titre); b.disabled = !actif;
+      b.addEventListener('click', action);
+      return b;
+    };
+
+    function remplir(select, options, valeur) {
+      select.textContent = '';
+      // Une valeur du document absente de la liste (format d'axe particulier) reste choisie.
+      const toutes = options.some(([v]) => String(v) === String(valeur)) ? options : [...options, [valeur, String(valeur)]];
+      for (const [v, l] of toutes) { const o = el('option', undefined, l); o.value = v; select.appendChild(o); }
+      select.value = String(valeur);
+    }
+
+    // Les noms viennent de changer : les listes qui les citent se remettent à jour, sans perdre la saisie.
+    function majReferences() {
+      for (const s of racine.querySelectorAll('select[data-ref]')) {
+        const l = type.listes.find((x) => x.cle === s.dataset.liste);
+        const element = modele[l.cle][Number(s.dataset.index)];
+        const champ = l.champs.find((c) => c.cle === s.dataset.champ);
+        remplir(s, ML.references(modele, champ, element), element[champ.cle]);
+      }
+    }
+
+    // Le champ de saisie d'une valeur de `cible` (un élément d'une liste, ou le diagramme lui-même).
+    function saisie(champ, cible) {
+      let c;
+      if (champ.genre === 'choix' || champ.genre === 'ref') {
+        c = el('select');
+        remplir(c, champ.genre === 'ref' ? ML.references(modele, champ, cible) : champ.choix, cible[champ.cle]);
+        if (champ.genre === 'ref') c.dataset.ref = champ.vers;
+        c.addEventListener('change', () => { ML.regler(modele, cible, champ, c.value); redessiner(); aChange(); });
+      } else {
+        c = el(champ.genre === 'lignes' ? 'textarea' : 'input');
+        if (champ.genre === 'lignes') c.rows = Math.min(6, Math.max(2, String(cible[champ.cle]).split('\n').length));
+        else c.type = { nombre: 'number', date: 'date' }[champ.genre] || 'text';
+        if (champ.genre === 'nombre') { c.min = String(champ.min); c.max = String(champ.max); c.step = String(champ.pas); }
+        if (champ.aide) c.placeholder = champ.aide;
+        c.value = String(cible[champ.cle]);
+        c.addEventListener('input', () => {
+          if (champ.genre === 'date' && !c.value) return; // date en cours de frappe
+          ML.regler(modele, cible, champ, c.value);
+          majReferences();
+          aChange();
+        });
+      }
+      c.dataset.champ = champ.cle;
+      c.setAttribute('aria-label', champ.libelle);
+      c.title = champ.libelle;
+      return c;
+    }
+
+    function niveau(champ, element) {
+      const zone = el('span', 'dg-niveau');
+      const premier = modele.idees[0] === element;
+      const changer = (pas) => () => { ML.regler(modele, element, champ, element.niveau + pas); redessiner(); aChange(); };
+      zone.append(bouton('◀', 'Remonter d’un niveau', changer(-1), !premier && element.niveau > 1), bouton('▶', 'Descendre d’un niveau', changer(1), !premier));
+      return zone;
+    }
+
+    function champEtiquete(champ, controle) {
+      const etiquette = el(champ.genre === 'niveau' ? 'div' : 'label', 'dg-champ'); // une étiquette active son premier bouton
+      etiquette.append(el('span', undefined, champ.libelle), controle);
+      return etiquette;
+    }
+
+    function dessinerListe(l) {
+      const zone = el('div', 'dg-liste');
+      zone.id = 'dg-liste-' + l.cle;
+      zone.appendChild(el('h4', undefined, l.titre));
+      const elements = modele[l.cle];
+      elements.forEach((element, i) => {
+        const ligne = el('div', 'dg-ligne grille');
+        ligne.style.gridTemplateColumns = l.champs.map((c) => (c.court ? '68px' : COLONNES[c.genre])).join(' ') + ' auto';
+        for (const champ of l.champs) {
+          const controle = champ.genre === 'niveau' ? niveau(champ, element) : saisie(champ, element);
+          controle.dataset.liste = l.cle;
+          controle.dataset.index = String(i);
+          const place = champEtiquete(champ, controle);
+          if (champ.si && !champ.si(element)) place.classList.add('sans-objet');
+          if (champ.cle === 'texte' && element.niveau) place.style.marginLeft = Math.min(8, element.niveau) * 16 + 'px';
+          ligne.appendChild(place);
+        }
+        const actions = el('span', 'dg-actions');
+        const deplacer = (pas) => () => { ML.deplacer(modele, l.cle, i, pas); redessiner(); aChange(); };
+        const sup = bouton('✕', 'Supprimer', () => { ML.supprimer(modele, l.cle, i); redessiner(); aChange(); });
+        sup.dataset.action = 'supprimer';
+        actions.append(bouton('↑', 'Monter', deplacer(-1), i > 0), bouton('↓', 'Descendre', deplacer(1), i < elements.length - 1), sup);
+        ligne.appendChild(actions);
+        zone.appendChild(ligne);
+      });
+      const ajout = bouton('＋ ' + l.ajouter, 'Ajouter : ' + l.ajouter.toLowerCase(), () => {
+        if (!ML.ajouter(modele, l.cle)) return;
+        redessiner();
+        aChange();
+        const champs = racine.querySelectorAll(`#dg-liste-${l.cle} .dg-ligne:last-of-type input[type=text]`);
+        const cible = [...champs].find((c) => c.dataset.champ === 'texte' || c.dataset.champ === 'nom' || c.dataset.champ === 'periode') || champs[0];
+        if (cible) { cible.focus(); cible.select(); }
+      });
+      ajout.id = 'dg-ajouter-' + l.cle;
+      zone.appendChild(ajout);
+      return zone;
+    }
+
+    // Redessine tout, et rend le focus au champ qui l'avait.
+    function redessiner() {
+      const avant = racine.contains(document.activeElement) ? document.activeElement.dataset : null;
+      const defilement = racine.scrollTop;
+      racine.textContent = '';
+      if (type.reglages.length) {
+        const zone = el('div', 'dg-reglages');
+        zone.id = 'dg-reglages';
+        for (const champ of type.reglages) zone.appendChild(champEtiquete(champ, saisie(champ, modele)));
+        racine.appendChild(zone);
+      }
+      for (const l of type.listes) racine.appendChild(dessinerListe(l));
+      racine.scrollTop = defilement;
+      if (avant && avant.champ) racine.querySelector(`[data-champ="${avant.champ}"]${avant.liste ? `[data-liste="${avant.liste}"][data-index="${avant.index}"]` : ':not([data-liste])'}`)?.focus();
+    }
+
+    redessiner();
+    return { racine, props, api: { dessiner: redessiner } };
+  }
+
+  const EDITEURS = { flowchart: editeurFlowchart, sequence: editeurSequence };
+
   // ───────────────────────── Modale ─────────────────────────
 
   // Ouvre l'éditeur. `code` : code Mermaid d'un diagramme existant, ou null pour
@@ -476,7 +615,8 @@
       function monter() {
         corpsGauche.textContent = '';
         if (editeur && editeur.props.parentNode) editeur.props.remove();
-        editeur = modele.type === 'sequence' ? editeurSequence(modele, { aChange: majApercu }) : editeurFlowchart(modele, { aChange: majApercu });
+        editeur = (EDITEURS[modele.type] || editeurListes)(modele, { aChange: majApercu });
+        corpsGauche.parentElement?.classList.toggle('listes', !EDITEURS[modele.type]);
         corpsGauche.appendChild(editeur.racine);
         colonneDroite.insertBefore(editeur.props, colonneDroite.firstChild);
         // Les mesures des nœuds n'existent qu'une fois le canevas dans la page.
@@ -511,15 +651,15 @@
             if (nouveau) {
               const choix = el('label', 'dg-type', 'Type de diagramme ');
               const s = el('select'); s.id = 'dg-type';
-              for (const [v, l] of [['flowchart', 'Organigramme'], ['sequence', 'Séquence (participants et messages)']]) { const o = el('option', undefined, l); o.value = v; s.appendChild(o); }
+              for (const [v, l] of MV.TYPES) { const o = el('option', undefined, l); o.value = v; s.appendChild(o); }
               s.addEventListener('change', () => { modele = MV.modeleVide(s.value); monter(); });
               choix.appendChild(s);
               zone.appendChild(choix);
             }
-            monter();
           }
           colonnes.append(corpsGauche, colonneDroite);
           zone.appendChild(colonnes);
+          if (lecture.ok) monter();
         },
         boutons: lecture.ok
           ? [
@@ -527,8 +667,7 @@
             {
               libelle: nouveau ? 'Insérer' : 'Remplacer', id: 'dg-valider', primaire: true,
               action: () => {
-                const vide = modele.type === 'sequence' ? !modele.participants.length : !modele.noeuds.length;
-                if (vide) { window.alert('Ajoutez au moins un élément au diagramme.'); return false; }
+                if (MV.estVide(modele)) { window.alert('Ajoutez au moins un élément au diagramme.'); return false; }
                 terminer(MV.generer(modele));
                 return true;
               },

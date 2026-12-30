@@ -34,6 +34,9 @@ Construit avec [Electron](https://www.electronjs.org/) + [CodeMirror 6](https://
 
 ## 🆕 Nouveautés
 
+**1.13.0 — tous les diagrammes sans code**
+- **Éditeur de diagrammes** : neuf types de plus à remplir par listes, avec aperçu en direct — Gantt, classes, états, entités-relations, parcours utilisateur, camembert, frise chronologique, quadrant et carte mentale (en plus de l'organigramme et de la séquence)
+
 **1.12.0 — Word et courrier**
 - **Export Word** : les formules deviennent de vraies équations Word, modifiables ; les diagrammes Mermaid sont toujours exportés en image (les organigrammes étaient remplacés par « [schéma] ») ; tableaux et images prennent la largeur utile de la page choisie (A3 à A5, Letter, Legal, portrait ou paysage, marges réglées)
 - **Copie en HTML riche** : formules et diagrammes copiés en images pour Outlook, Teams et Word, avec leur code en texte de remplacement
@@ -66,7 +69,6 @@ Construit avec [Electron](https://www.electronjs.org/) + [CodeMirror 6](https://
 ## 🗺️ Prochaines versions
 
 **Prévu**
-- **Éditeur de diagrammes visuel pour tous les types Mermaid** : classes, états, Gantt, entités-relations, parcours utilisateur, camembert, frise chronologique, quadrant, mindmap (aujourd'hui : organigramme et séquence ; les autres types restent modifiables en code)
 - **Mode Document** : pagination exacte à l'écran (vraies pages au lieu d'un repère tous les 297 mm), recherche et remplacement dans la page, emoji rendus dans la page, alignement et retrait dans les listes et les cellules
 - **Import Word** : images extraites dans `images/` à l'enregistrement au lieu de rester intégrées
 - **Application signée et notariée** (macOS et Windows) pour supprimer l'avertissement au premier lancement, avec installation de la mise à jour en un clic
@@ -121,7 +123,7 @@ Un second mode d'édition, à côté du mode code : le document s'édite **direc
   ---
   ```
 - **Tableaux** : ajouter / supprimer lignes et colonnes, alignement de colonne, ligne d'en-tête, menu contextuel (clic droit), `Tab` pour passer à la cellule suivante. La **fusion de cellules n'existe pas** : le Markdown ne sait pas la représenter, l'entrée du menu est affichée désactivée avec cette explication.
-- **Éditeur de diagramme visuel** (Mermaid, sans code) : modale ouverte depuis Insertion, menu Format, palette, barre d'outils du mode code, **double-clic sur un diagramme** de l'aperçu ou de la page. Organigramme : nœuds (rectangle, arrondi, losange, cercle), texte, liens (flèche, trait, pointillé, épais) avec texte, direction TB / LR / BT / RL, déplacement sur le canevas, liaison par glisser depuis la poignée, par *Maj+clic* ou par le bouton « Relier », aperçu Mermaid en direct. Séquence : participants et messages en liste. Les positions sont mémorisées dans un commentaire `%% mdr:pos`. Un diagramme non reconnu (sous-graphes, styles, notes, boucles…) s'ouvre **en lecture seule** avec un message et n'est jamais réécrit.
+- **Éditeur de diagramme visuel** (Mermaid, sans code) : modale ouverte depuis Insertion, menu Format, palette, barre d'outils du mode code, **double-clic sur un diagramme** de l'aperçu ou de la page. Organigramme : nœuds (rectangle, arrondi, losange, cercle), texte, liens (flèche, trait, pointillé, épais) avec texte, direction TB / LR / BT / RL, déplacement sur le canevas, liaison par glisser depuis la poignée, par *Maj+clic* ou par le bouton « Relier », aperçu Mermaid en direct. Séquence : participants et messages en liste. **Gantt, classes, états, entités-relations, parcours utilisateur, camembert, frise chronologique, quadrant et carte mentale** se remplissent aussi par listes (ajouter, modifier, monter, descendre, supprimer). Les positions sont mémorisées dans un commentaire `%% mdr:pos`. Un diagramme non reconnu (sous-graphes, styles, notes, boucles, commentaires dans les types en listes…) s'ouvre **en lecture seule** avec un message et n'est jamais réécrit.
 - **Raccourcis** : `Cmd/Ctrl+B / I / U`, `Cmd/Ctrl+K` (lien), `Cmd/Ctrl+Alt+1..3` (titres), listes `Cmd/Ctrl+Maj+7/8/9`, `Cmd/Ctrl+Entrée` (saut de page), `Cmd/Ctrl+Z` et `Cmd/Ctrl+Maj+Z` ; le menu Édition > Annuler / Rétablir utilise le même historique.
 - **Limites connues** : pas de fusion de cellules ; l'alignement et le retrait ne s'appliquent pas aux éléments de liste ni aux cellules ; les pages sont indiquées par un trait tous les 297 mm (pas de pagination exacte à l'écran, l'aperçu A4 et le PDF restent la référence) ; pas de recherche dans le document en mode Document (utiliser le mode code) ; les emoji `:nom:` restent du texte dans la page ; un lien de référence `[x][ref]` est converti en lien direct, sa définition est conservée en fin de document ; les fins de ligne et le front-matter sont conservés, mais un document modifié est réécrit en forme canonique.
 
@@ -321,7 +323,7 @@ Les installateurs sont disponibles dans l'onglet [Releases](../../releases) du d
 - **macOS** : `MD.Reader-<version>-arm64.dmg` (Apple Silicon) ou `MD.Reader-<version>-x64.dmg` (Intel). Depuis la 1.11.0 : macOS 13 ou plus récent (sinon, garder la [1.10.0](https://github.com/vantaflow/md-reader/releases/tag/v1.10.0))
 - **Windows** : `MD.Reader.Setup.<version>.exe` (installateur NSIS)
 
-Dernière version : [v1.12.0](https://github.com/vantaflow/md-reader/releases/latest). L'application n'est pas signée par Apple : au premier lancement sur macOS, faites clic droit → **Ouvrir** (ou `xattr -dr com.apple.quarantine "/Applications/MD Reader.app"`).
+Dernière version : [v1.13.0](https://github.com/vantaflow/md-reader/releases/latest). L'application n'est pas signée par Apple : au premier lancement sur macOS, faites clic droit → **Ouvrir** (ou `xattr -dr com.apple.quarantine "/Applications/MD Reader.app"`).
 
 ### Pré-requis (build depuis les sources)
 
@@ -439,6 +441,8 @@ md-reader/
 │   │   ├── themes-export.js    #   thèmes d'export PDF/HTML et nettoyage du CSS personnalisé
 │   │   ├── html-riche.js       #   HTML aux styles en ligne pour « Copier en HTML riche »
 │   │   ├── omml.js             #   formules KaTeX (MathML) vers équations Word (OMML)
+│   │   ├── mermaid-visuel.js   #   éditeur de diagrammes : organigramme et séquence, blocs du document
+│   │   ├── mermaid-listes.js   #   éditeur de diagrammes : les neuf types à remplir par listes
 │   │   ├── epub.js             #   construction de l'archive EPUB 3 (XHTML, OPF, nav)
 │   │   ├── diaporama.js        #   découpage en slides et options PDF 16:9
 │   │   ├── import.js           #   nettoyage du HTML importé, conversion turndown
@@ -500,6 +504,7 @@ md-reader/
 ├── test/tableau.test.js        # Tableaux GFM
 ├── test/export-partage.test.js # Thèmes d'export, CSS personnalisé, HTML riche, presse-papiers
 ├── test/omml.test.js           # Formules : vraies sorties de KaTeX converties en équations Word
+├── test/mermaid-listes.test.js # Diagrammes en listes : génération, relecture, refus
 ├── test/import.test.js         # Import : nettoyage du HTML hostile, conversion, lecture bornée
 ├── test/epub-diaporama.test.js # EPUB (archive, XHTML), diaporama (découpage, HTML et options PDF)
 ├── test/reformat.test.js       # Reformatage Markdown
@@ -516,6 +521,7 @@ md-reader/
 ├── test/helpers.js             # Aide commune aux tests Electron (fenêtre invisible, check)
 ├── test/smoke.js               # Test de fumée end-to-end, sous Electron
 ├── test/smoke-lot1.js          # Réglages, menus, barre de mise en forme, préférences
+├── test/smoke-diagrammes.js    # Diagrammes en listes : rendus par le vrai Mermaid, éditeur manipulé
 ├── test/smoke-docx.js          # Export Word
 ├── test/smoke-focus.js         # Modes aperçu seul et éditeur sans distraction
 ├── test/smoke-images.js        # Images collées et glissées

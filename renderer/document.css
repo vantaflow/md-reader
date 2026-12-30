@@ -217,6 +217,24 @@ body.focus main.mode-document #ruban, body.focus-editeur #ruban { display: none;
 .dg-ligne input[type=text] { flex: 1; min-width: 0; }
 .dg-ligne.message select { max-width: 120px; }
 
+/* Éditeur en listes (Gantt, classes, carte mentale…) : une grille par ligne, étiquettes sur la première. */
+.dg-colonnes.listes .dg-gauche { flex: 2; }
+.dg-editeur.listes { overflow: auto; gap: 16px; padding-right: 4px; }
+.dg-props.vide { display: none; }
+.dg-reglages { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.dg-ligne.grille { display: grid; gap: 6px; align-items: end; }
+.dg-champ { display: flex; flex-direction: column; gap: 2px; min-width: 0; margin: 0; font-size: 11px; color: var(--fg-muted); }
+.dg-champ > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dg-champ input, .dg-champ select, .dg-champ textarea { box-sizing: border-box; padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-alt); color: var(--fg); font-size: 12px; font-family: inherit; }
+.dg-champ textarea { resize: vertical; }
+.dg-ligne.grille ~ .dg-ligne.grille .dg-champ > span:first-child { display: none; }
+.dg-champ.sans-objet { visibility: hidden; }
+.dg-niveau, .dg-actions { display: flex; gap: 2px; }
+.dg-niveau .dg-btn, .dg-actions .dg-btn { padding: 4px 7px; }
+.dg-liste > .dg-btn { align-self: flex-start; }
+/* Un planning est très large : on le fait défiler plutôt que de le réduire à l'illisible. */
+.dg-apercu svg[aria-roledescription="gantt"] { min-width: 760px; }
+
 /* ───────── Format de page (réglages / ruban) appliqué aux feuilles de l'aperçu ───────── */
 #preview.pagine .a4-feuilles { grid-template-columns: var(--page-largeur, 210mm); }
 #preview.pagine .a4-feuilles.double { grid-template-columns: repeat(2, var(--page-largeur, 210mm)); }
@@ -226,3 +244,5 @@ body.focus main.mode-document #ruban, body.focus-editeur #ruban { display: none;
 .modal-content.diagramme select, .modal-content.diagramme .dg-btn { width: auto; margin-top: 0; }
 .modal-content.diagramme .dg-props select, .modal-content.diagramme .dg-props input, .modal-content.diagramme .dg-props textarea { width: 100%; margin-top: 0; }
 .modal-content.diagramme .dg-ligne input[type=text] { width: auto; margin-top: 0; }
+.modal-content.diagramme .dg-champ { display: flex; margin: 0; font-size: 11px; }
+.modal-content.diagramme .dg-editeur.listes .dg-champ input, .modal-content.diagramme .dg-editeur.listes .dg-champ select, .modal-content.diagramme .dg-editeur.listes .dg-champ textarea { width: 100%; min-width: 0; margin-top: 0; }

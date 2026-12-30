@@ -3,10 +3,12 @@
 // ```mermaid dans un document Markdown. Fonctions pures, sans DOM. Format UMD :
 // CommonJS pour les tests node, global `window.mdrMermaid` dans le renderer.
 //
-// Deux types de diagramme sont éditables :
+// Deux types de diagramme sont décrits ici :
 //   - organigramme (`flowchart` / `graph`) : nœuds (rectangle, arrondi, losange,
 //     cercle), liens (flèche, trait, pointillé, épais) avec texte, direction ;
 //   - séquence (`sequenceDiagram`) : participants et messages en liste.
+// Les autres (classes, états, Gantt, entités, parcours, camembert, frise, quadrant, carte mentale) sont
+// dans renderer/lib/mermaid-listes.js ; `modeleVide`, `generer`, `analyser` et `estVide` y aiguillent.
 // Tout autre contenu (sous-graphes, styles, notes, boucles…) est « non reconnu » :
 // `analyser` répond `{ ok: false, raison }` et l'éditeur s'ouvre en lecture seule,
 // le code n'est jamais réécrit.
@@ -14,9 +16,11 @@
 // Les positions des nœuds sur le canevas sont mémorisées dans un commentaire
 // Mermaid (`%% mdr:pos A=10,20;B=…`) que Mermaid ignore.
 (function (racine, fabrique) {
-  if (typeof module === 'object' && module.exports) module.exports = fabrique();
-  else racine.mdrMermaid = fabrique();
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = fabrique(require('./mermaid-listes.js'));
+  else racine.mdrMermaid = fabrique(racine.mdrMermaidListes);
+})(typeof self !== 'undefined' ? self : this, function (ML) {
+  // Types proposés à la création : [identifiant, nom affiché].
+  const TYPES = [['flowchart', 'Organigramme'], ['sequence', 'Séquence (participants et messages)'], ...ML.TYPES.map((t) => [t.id, t.nom])];
   const FORMES = ['rectangle', 'arrondi', 'losange', 'cercle'];
   const DIRECTIONS = ['TB', 'TD', 'BT', 'LR', 'RL'];
   const STYLES_LIEN = ['fleche', 'trait', 'pointille', 'epais'];
@@ -41,6 +45,7 @@
   // ───────────────────────── Modèles ─────────────────────────
 
   function modeleVide(type) {
+    if (ML.TYPES.some((t) => t.id === type)) return ML.modeleVide(type);
     if (type === 'sequence') {
       return {
         type: 'sequence',
@@ -127,7 +132,13 @@
   }
 
   function generer(modele) {
+    if (ML.typeDe(modele)) return ML.generer(modele);
     return modele.type === 'sequence' ? genererSequence(modele) : genererFlowchart(modele);
+  }
+
+  function estVide(modele) {
+    if (ML.typeDe(modele)) return ML.estVide(modele);
+    return !(modele.type === 'sequence' ? modele.participants : modele.noeuds).length;
   }
 
   // ───────────────────────── Relecture ─────────────────────────
@@ -278,8 +289,7 @@
     let m = /^(flowchart|graph)(?:\s+(TB|TD|BT|RL|LR))?$/.exec(entete);
     if (m) return analyserFlowchart(reste, m[1], m[2] || 'TD');
     if (/^sequenceDiagram$/.test(entete)) return analyserSequence(reste);
-    const type = entete.split(/\s/)[0];
-    return NON(`type de diagramme non géré : ${type}`);
+    return ML.analyser(code);
   }
 
   // ───────────────────────── Disposition ─────────────────────────
@@ -364,8 +374,8 @@
   }
 
   return {
-    FORMES, DIRECTIONS, STYLES_LIEN, TYPES_MESSAGE,
+    TYPES, FORMES, DIRECTIONS, STYLES_LIEN, TYPES_MESSAGE,
     modeleVide, ajouterNoeud, supprimerNoeud, relier, ajouterParticipant, supprimerParticipant,
-    generer, analyser, disposer, trouverBlocs, formaterBloc, remplacerBloc, blocA,
+    generer, analyser, estVide, disposer, trouverBlocs, formaterBloc, remplacerBloc, blocA,
   };
 });

@@ -37,6 +37,7 @@ Construit avec [Electron](https://www.electronjs.org/) + [CodeMirror 6](https://
 **Prochaine version — socle à jour**
 - **Electron 45** (au lieu de 32, qui ne recevait plus de correctifs de sécurité) et composants mis à jour. **macOS 13 ou plus récent** est désormais nécessaire
 - Les fenêtres « Ouvrir » repartent du dernier dossier utilisé
+- « À propos » : le lien vers le dépôt fonctionne de nouveau
 
 **1.10.0 — édition façon Word**
 - **Mode Document** (`Cmd/Ctrl+Shift+M`) : on écrit directement dans une page A4 mise en forme, le fichier reste du Markdown
@@ -332,8 +333,8 @@ Dernière version : [v1.10.0](https://github.com/vantaflow/md-reader/releases/la
 
 ```bash
 # 1. Cloner le dépôt
-git clone https://github.com/vantaflow/md-to-pdf-app.git
-cd md-to-pdf-app
+git clone https://github.com/vantaflow/md-reader.git
+cd md-reader
 
 # 2. Installer les dépendances
 npm install
@@ -360,8 +361,8 @@ Le `.dmg` est produit dans `dist/` (versions `arm64` et `x64`).
 
 ```powershell
 # 1. Cloner le dépôt
-git clone https://github.com/vantaflow/md-to-pdf-app.git
-cd md-to-pdf-app
+git clone https://github.com/vantaflow/md-reader.git
+cd md-reader
 
 # 2. Installer les dépendances
 npm install
@@ -401,7 +402,7 @@ Le push d'un tag `v*` déclenche le build multi-OS et attache les artefacts à l
 ## 🏗️ Architecture
 
 ```
-md-to-pdf-app/
+md-reader/
 ├── main.js                     # Process principal Electron (IPC, fenêtres, export PDF/HTML/Word,
 │                               #   ouverture système, documents récents, lecteur par défaut)
 ├── menu.js                     # Gabarit des menus natifs et liste des documents récents (sans Electron)

@@ -15,7 +15,7 @@ const miseajour = require('./miseajour.js');
 const { dossierDeDepart, lireSnippets, ecrireSnippets, listerMdRelatifs, scannerTags, trouverRetroliens, apercuRemplacement, appliquerRemplacement } = require('./donnees.js');
 
 // Dépôt ouvert par « À propos » : adresse fixe, jamais fournie par le renderer.
-const URL_DEPOT = 'https://github.com/vantaflow/md-to-pdf-app';
+const URL_DEPOT = `https://github.com/${miseajour.DEPOT}`;
 
 let mainWindow;
 let watcher = null;

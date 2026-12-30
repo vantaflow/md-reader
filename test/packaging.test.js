@@ -54,3 +54,15 @@ test('chaque module local requis par le processus principal entre dans le paquet
     }
   }
 });
+
+// Le dépôt a changé de nom : « À propos » a longtemps ouvert une page introuvable.
+test('les adresses du dépôt affichées ou ouvertes visent celui des mises à jour', () => {
+  const { DEPOT } = require('../miseajour.js');
+  assert.match(DEPOT, /^[\w-]+\/[\w-]+$/);
+  assert.match(fs.readFileSync(path.join(root, 'main.js'), 'utf8'), /URL_DEPOT = `https:\/\/github\.com\/\$\{miseajour\.DEPOT\}`/);
+  for (const fichier of ['renderer/features/aide.js', 'README.md']) {
+    const adresses = [...fs.readFileSync(path.join(root, fichier), 'utf8').matchAll(/github\.com\/(vantaflow\/[\w-]+)/g)].map((m) => m[1]);
+    assert.ok(adresses.length > 0, fichier);
+    for (const adresse of adresses) assert.equal(adresse, DEPOT, fichier);
+  }
+});

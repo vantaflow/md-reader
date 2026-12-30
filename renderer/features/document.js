@@ -406,6 +406,13 @@
     try { origine.set(md); } finally { enPoussee = false; }
   }
 
+  // Un autre texte arrive dans la page (onglet, fichier modifié sur disque, insertion par une autre fonction).
+  function recharger(texte) {
+    ctrl.charger(texte);
+    paginateur.planifier();
+    if (window.mdr.rechercheDocument) window.mdr.rechercheDocument.actualiser();
+  }
+
   function installerEnveloppes() {
     if (installe) return;
     const ed = editeur();
@@ -415,13 +422,13 @@
     ed.getValue = () => { if (actif && sale) pousser(); return origine.get(); };
     ed.setValue = (s) => {
       origine.set(s);
-      if (actif && !enPoussee) { dernierTexte = s; sale = false; ctrl.charger(s); paginateur.planifier(); }
+      if (actif && !enPoussee) { dernierTexte = s; sale = false; recharger(s); }
     };
     ed.view.dispatch = (...args) => {
       origine.dispatch(...args);
       if (actif && !enPoussee) {
         const t = origine.get();
-        if (t !== dernierTexte) { dernierTexte = t; sale = false; ctrl.charger(t); paginateur.planifier(); }
+        if (t !== dernierTexte) { dernierTexte = t; sale = false; recharger(t); }
       }
     };
   }

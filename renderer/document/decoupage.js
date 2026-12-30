@@ -23,11 +23,17 @@ function remonterTitres(unites, debut, i) {
   return coupe;
 }
 
+// Hauteur de l'en-tête à répéter quand la page commence par cette unité : la suite d'un tableau coupé.
+const enteteRepete = (unite) => (unite && !unite.premier && unite.entete) || 0;
+
+// En tête du document ou juste après une feuille allongée, la page est déjà neuve : un saut n'en ajoute pas.
+const pageDejaNeuve = (pages) => !pages.length || pages.at(-1).longue;
+
 // Pages : { debut, fin, entete, contenu, longue } ; `fin` est exclue, `contenu` est la hauteur occupée.
 export function decouper(unites, { utile }) {
   const pages = [];
   let debut = 0;
-  const entete = () => (unites[debut] && !unites[debut].premier && unites[debut].entete) || 0;
+  const entete = () => enteteRepete(unites[debut]);
   const occupe = (i) => (unites[debut].margeHaut || 0) + entete() + unites[i].bas - unites[debut].haut;
   const tient = (i) => occupe(i) <= utile - GARDE_PX && occupe(i) + (unites[i].marge || 0) <= utile + TOLERANCE_PX;
   const fermer = (fin, longue = false) => {
@@ -37,7 +43,8 @@ export function decouper(unites, { utile }) {
   let i = 0;
   while (i < unites.length) {
     if (unites[i].type === 'saut') {
-      if (i > 0) fermer(i + 1); // en tête du document, un saut ne fait pas de page blanche
+      if (i !== debut || !pageDejaNeuve(pages)) fermer(i + 1);
+      else if (pages.length) { debut = i + 1; pages.at(-1).fin = debut; }
       i += 1;
     } else if (tient(i)) {
       i += 1;
@@ -45,12 +52,15 @@ export function decouper(unites, { utile }) {
       fermer(i + 1, true); // seul et trop haut : une feuille allongée
       i += 1;
     } else {
-      i = remonterTitres(unites, debut, i);
-      fermer(i);
+      const coupe = remonterTitres(unites, debut, i);
+      fermer(coupe);
+      // Le bloc ne tient pas non plus sous ses titres : ils partagent une feuille allongée.
+      if (coupe < i && !tient(i)) { i += 1; fermer(i, true); } else i = coupe;
     }
   }
   // Un document vide a une page ; un saut de page final en ouvre une.
-  if (debut < unites.length || !pages.length || unites.at(-1).type === 'saut') fermer(unites.length);
+  const resteAFermer = debut < unites.length || !pages.length || unites.at(-1).type === 'saut';
+  if (resteAFermer) fermer(unites.length);
   return pages;
 }
 

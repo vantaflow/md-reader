@@ -4,7 +4,7 @@ import { Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 
 const MOT = String.raw`[\p{L}\p{N}_]`;
-const OCCURRENCES_MAX = 5000;
+export const OCCURRENCES_MAX = 5000; // surlignées ; « tout remplacer » n'a pas de limite
 
 function motif({ recherche, casse = false, motEntier = false }) {
   const source = String(recherche || '').replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
@@ -21,17 +21,17 @@ function texteDuBloc(bloc) {
 }
 
 // Plages { from, to } du document ProseMirror où le texte est trouvé, dans l'ordre.
-export function chercher(doc, parametres) {
+export function chercher(doc, parametres, max = OCCURRENCES_MAX) {
   const re = motif(parametres);
   const plages = [];
   if (!re) return plages;
   doc.descendants((noeud, pos) => {
-    if (plages.length >= OCCURRENCES_MAX) return false;
+    if (plages.length >= max) return false;
     if (!noeud.isTextblock) return true;
     for (const m of texteDuBloc(noeud).matchAll(re)) plages.push({ from: pos + 1 + m.index, to: pos + 1 + m.index + m[0].length });
     return false;
   });
-  return plages;
+  return plages.slice(0, max);
 }
 
 // Remplace les plages dans une transaction, de la fin vers le début pour que les positions restantes soient

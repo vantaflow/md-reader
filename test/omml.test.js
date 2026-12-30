@@ -116,3 +116,9 @@ test('chaque construction donne un XML équilibré', () => {
     assert.doesNotMatch(s, /undefined|null|NaN|\[object/, tex);
   }
 });
+
+test('parenthèses agrandies à la main : de simples signes, pas des délimiteurs', () => {
+  assert.equal(texte('\\bigl( x \\bigr) + \\bigl( y \\bigr)'), '(x)+(y)');
+  assert.doesNotMatch(xml('\\bigl( x \\bigr) + \\Bigl[ y \\Bigr]'), /<m:d>/);
+  assert.match(structure('\\left( \\bigl[ x \\bigr] \\right)'), /^<m:d><m:dPr><m:begChr m:val="\("\/><m:endChr m:val="\)"\/><\/m:dPr><m:e>\[x\]<\/m:e><\/m:d>$/);
+});

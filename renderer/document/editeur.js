@@ -25,7 +25,7 @@ import { schema } from './schema.js';
 import { analyserMarkdown, serialiserMarkdown } from './markdown.js';
 import { greffonPages, creerPaginateur } from './pages.js';
 import { greffonEmoji } from './emoji.js';
-import { greffonRecherche, rechercheEnCours, lancerRecherche, avancer, remplacer } from './recherche.js';
+import { greffonRecherche, rechercheEnCours, lancerRecherche, avancer, chercher, remplacer, OCCURRENCES_MAX } from './recherche.js';
 
 const N = schema.nodes;
 const M = schema.marks;
@@ -677,10 +677,11 @@ export function creerEditeurDocument(parent, opts = {}) {
 
     // ── Recherche dans la page ── chaque appel rend { total, courante } (courante : de 1 à total, 0 si rien).
     recherche: {
-      etat() { const { plages, courante } = rechercheEnCours(vue.state); return { total: plages.length, courante: courante + 1 }; },
-      chercher(parametres) {
+      etat() { const { plages, courante } = rechercheEnCours(vue.state); return { total: plages.length, courante: courante + 1, incomplet: plages.length >= OCCURRENCES_MAX }; },
+      // `montrer` : amener la première occurrence à l'écran (pas quand le document vient de changer tout seul).
+      chercher(parametres, { montrer = true } = {}) {
         vue.dispatch(lancerRecherche(vue.state, parametres, vue.state.selection.from));
-        montrerOccurrence();
+        if (montrer) montrerOccurrence();
         return api.recherche.etat();
       },
       avancer(pas) {
@@ -700,7 +701,8 @@ export function creerEditeurDocument(parent, opts = {}) {
       },
       // Rend le nombre de remplacements (une seule étape à annuler).
       remplacerTout(texte) {
-        const { plages } = rechercheEnCours(vue.state);
+        const { parametres } = rechercheEnCours(vue.state);
+        const plages = parametres ? chercher(vue.state.doc, parametres, Infinity) : [];
         if (plages.length) vue.dispatch(remplacer(vue.state.tr, plages, texte));
         return plages.length;
       },

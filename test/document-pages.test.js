@@ -69,6 +69,16 @@ test('la marge sous un bloc doit tenir aussi, à un pixel près', () => {
   assert.deepEqual(debuts(u, { utile: 314 }), [0, 2]);
 });
 
+test('saut de page juste après un bloc trop haut : pas de page blanche', () => {
+  const u = [{ type: 'bloc', haut: 0, bas: 900, premier: true }, { type: 'saut', haut: 900, bas: 900, premier: true }, { type: 'bloc', haut: 900, bas: 950, premier: true }];
+  assert.deepEqual(decouper(u, { utile: 303 }).map((p) => [p.debut, p.fin, p.longue]), [[0, 2, true], [2, 3, false]]);
+});
+
+test('un titre et un bloc qui ne tiennent pas ensemble partagent une feuille allongée', () => {
+  const u = [{ type: 'bloc', haut: 0, bas: 100, premier: true }, { type: 'titre', haut: 100, bas: 150, premier: true }, { type: 'bloc', haut: 150, bas: 440, premier: true }, { type: 'bloc', haut: 440, bas: 500, premier: true }];
+  assert.deepEqual(decouper(u, { utile: 303 }).map((p) => [p.debut, p.fin, p.longue]), [[0, 1, false], [1, 3, true], [3, 4, false]]);
+});
+
 test('disposer : place de chaque feuille et de son contenu', () => {
   const pages = [{ longue: false, contenu: 200 }, { longue: true, contenu: 900 }, { longue: false, contenu: 10 }];
   const d = disposer(pages, { hauteur: 400, margeHaut: 40, margeBas: 50, ecart: 20 });
@@ -120,4 +130,9 @@ test('recherche en cours : départ au curseur, tour complet, suivi des modificat
   assert.equal(rechercheEnCours(etat).courante, 1);
   etat = etat.apply(lancerRecherche(etat, { recherche: '' }, 0));
   assert.deepEqual(rechercheEnCours(etat).plages, []);
+});
+test('remplacer tout ne s’arrête pas en route sur un très long document', () => {
+  const d = doc(`${'mot '.repeat(3000)}\n\n${'mot '.repeat(3000)}`);
+  assert.equal(chercher(d, { recherche: 'mot' }).length, 5000);
+  assert.equal(chercher(d, { recherche: 'mot' }, Infinity).length, 6000);
 });

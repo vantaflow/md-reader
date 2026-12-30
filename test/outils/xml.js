@@ -9,7 +9,7 @@ const decoder = (t) => t.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (tout, e) => {
 function lireXml(source) {
   const racine = { nom: '#racine', attrs: {}, enfants: [] };
   const pile = [racine];
-  for (const [morceau] of source.matchAll(/<[^>]*>|[^<]+/g)) {
+  for (const morceau of source.split(/(?=<)|(?<=>)/).filter(Boolean)) {
     const parent = pile.at(-1);
     if (!morceau.startsWith('<')) { parent.enfants.push({ texte: decoder(morceau) }); continue; }
     const nom = /^<\/?([\w:-]+)/.exec(morceau)?.[1];

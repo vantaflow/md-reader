@@ -50,6 +50,36 @@ const DIFFICILE = 'Été : "l’an" [2027]; (n° #1) {a} | b';
     if (r.cas === 'mots réservés') check(`Mermaid — ${r.type} : « Section finale » reste un nom`, lu.includes('Sectionfinale'), r.texte.slice(0, 300) + '\n' + r.source);
   }
 
+  // ── Un diagramme existant : même affichage après passage dans l'éditeur, ou refus ──
+  const EXISTANTS = [
+    'classDiagram\n  class Animal {\n    +String nom\n    #int age\n    +manger(repas) bool\n  }\n  Animal <|-- Chien : est un\n  Chien "1" --> "*" Os\n  Os : -taille',
+    'classDiagram\n  direction RL\n  class A["Un nom long"]\n  A ..|> B\n  B --* C\n  C .. D',
+    'stateDiagram-v2\n  direction LR\n  [*] --> Repos\n  Repos --> Marche : démarrer (vite)\n  state "En panne" as P\n  Marche --> P\n  P --> [*]',
+    'stateDiagram\n  A --> B : x #60; 3\n  B : Fini',
+    'gantt\n  title Plan 2027\n  dateFormat YYYY-MM-DD\n  axisFormat %d/%m\n  section Début\n  Étude :done, a1, 2027-01-04, 5d\n  Avis :crit, active, after a1, 2d\n  section Fin\n  Pose :2027-01-18, 2027-01-25\n  Fête :milestone, 2027-01-26, 0d',
+    'erDiagram\n  CLIENT ||--o{ COMMANDE : "passe, parfois"\n  COMMANDE }|..|| ADRESSE : vers\n  CLIENT {\n    int id PK\n    string nom "nom complet"\n  }\n  p["Une personne"] {\n    string x PK, FK\n  }',
+    'journey\n  title Ma journée\n  section Matin\n    Se lever: 2: Moi\n    Café: 5: Moi, Chat\n  section Soir\n    Dormir: 5',
+    'pie showData title Budget 2027\n  "Loyer" : 45.50\n  "Repas & co" : 30',
+    'timeline\n  title Histoire\n  section Avant\n  2002 : LinkedIn\n  2004 : Facebook : Google\n       : Orkut\n  section Après\n  2005 : YouTube',
+    'quadrantChart\n  title Priorités\n  x-axis Facile --> Difficile\n  y-axis Faible --> "Très fort"\n  quadrant-1 Planifier\n  quadrant-2 "À faire"\n  Idée: [0.30, 0.6]\n  "Autre idée": [1, 0]',
+    'mindmap\n  root((Projet))\n    Une idée<br/>longue\n      [Encadrée]\n    (Arrondie)\n    "Citation"',
+    'flowchart LR\n  A[Début] --> B{Choix ?}\n  B -->|oui| C((Fin))\n  B -. non .-> A\n  C ==> D(Suite)',
+    'sequenceDiagram\n  participant A as Alice\n  A->>Bob: Bonjour, ça va ?\n  Bob-->>A: Oui',
+  ];
+  const memes = await h.js(String.raw`(async () => {
+    const MV = window.mdrMermaid; const sortie = [];
+    const affiche = async (code, i) => { const { svg } = await window.mermaid.render('existant-' + i, code); const z = document.createElement('div'); z.innerHTML = svg; for (const x of z.querySelectorAll('style')) x.remove(); return z.textContent.replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').sort().join(' '); };
+    for (const [i, code] of ${JSON.stringify(EXISTANTS)}.entries()) {
+      const lu = MV.analyser(code);
+      if (!lu.ok) { sortie.push({ code, ok: false, detail: lu.raison }); continue; }
+      const apres = MV.generer(lu.modele);
+      const [x, y] = [await affiche(code, i + 'a'), await affiche(apres, i + 'b')];
+      sortie.push({ code, ok: x === y, detail: x + '\n' + y + '\n' + apres });
+    }
+    return sortie;
+  })()`);
+  for (const m of memes) check(`Diagramme existant relu sans rien changer à l’affichage — ${m.code.split('\n')[0]}`, m.ok, m.detail);
+
   // ── Un nouveau planning ──
   await poser('Texte\n');
   await ouvrir();

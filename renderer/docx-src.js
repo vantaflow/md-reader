@@ -39,6 +39,7 @@ function demiPoints(t) {
 // Longueurs en twips (1/20 de point), 15 par pixel à 96 dpi. Marges de 2 cm par défaut.
 const MARGE_TWIPS = 1134;
 const TWIPS_PAR_PX = 15;
+const COTE_MAX_PX = 8000; // au-delà, Chromium peut rendre une image vide
 const LARGEUR_MIN_TWIPS = 1440; // des marges démesurées laissent au moins un pouce
 
 // Mise en page : mêmes réglages que l'export PDF (format, orientation, marges).
@@ -131,7 +132,7 @@ async function preparerImage({ octets, mime }, { largeurMaxPx, taille = null }) 
     else if (type === 'image/jpeg') sortie = 'jpg';
     else if (type === 'image/gif') sortie = 'gif';
     else {
-      const echelle = 2;
+      const echelle = Math.min(2, COTE_MAX_PX / Math.max(w, h, 1));
       const c = document.createElement('canvas');
       c.width = Math.max(1, Math.round(w * echelle));
       c.height = Math.max(1, Math.round(h * echelle));

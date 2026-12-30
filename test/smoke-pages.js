@@ -115,6 +115,9 @@ const LONG = ['# Rapport', '', ...Array.from({ length: 14 }, (_, i) => [`## Part
   check('Remplacer un — un seul résultat change', (await h.jusqua(() => h.js('window.mdr.editeur().getValue()'), (t) => t.includes('Premier chat.'))).includes('Premier chat.') && await compte() === 'Aucun résultat', await compte());
   await ecrire('rd-texte', 'zzz');
   check('Recherche — aucun résultat : dit et boutons éteints', await compte() === 'Aucun résultat' && await h.js('document.getElementById("rd-tout").disabled'));
+  // Un autre document arrive pendant que la barre est ouverte : le compte se refait tout seul.
+  await poser('zzz et encore zzz\n');
+  check('Recherche — un autre document arrive : le compte se refait', await compte() === '1 / 2' && await h.js('document.querySelectorAll(".pm-doc .trouve").length') === 2, await compte());
   await touche('document.getElementById("rd-texte")', 'Escape');
   check('Recherche — Échap ferme, efface le surlignage et rend le clavier à la page', await h.js('document.getElementById("recherche-document").hidden && !document.querySelector(".pm-doc .trouve") && document.querySelector(".pm-doc").contains(document.activeElement)'));
   await h.js('window.commands.run("vue:mode-code")');

@@ -16,7 +16,7 @@
   // Mermaid lit `#58;` comme le caractère 58 : ce qui aurait un sens pour lui est écrit ainsi.
   const LIBRE = /["#;]/g; // texte entre guillemets, ou jusqu'à la fin de la ligne
   const COUPE = /["#;:]/g; // texte arrêté par « : »
-  const NU = /["#;:()[\]{}<>|]/g; // texte sans guillemets ni délimiteurs
+  const NU = /["#;:()[\]{}]/g; // texte sans guillemets ni délimiteurs
   // Un nom qui commence par un mot de Mermaid (« Section finale ») serait lu comme une consigne.
   const RESERVES = ['title', 'section', 'gantt', 'click', 'date', 'todaymarker', 'tickinterval', 'weekday', 'weekend', 'excludes', 'includes', 'topaxis', 'inclusive', 'axis', 'acctitle', 'accdescr', 'journey', 'timeline', 'end', 'class', 'state', 'note', 'direction'];
   const estReserve = (t) => { const debut = t.toLowerCase(); return RESERVES.some((mot) => debut.startsWith(mot)); };
@@ -25,7 +25,9 @@
   const uneLigne = (t) => String(t ?? '').split('\n').map((l) => l.trim()).filter(Boolean).join(' ');
   const enc = (t, interdits = LIBRE) => uneLigne(t).replace(interdits, code);
   const encDebut = (t, interdits) => { const s = enc(t, interdits); return estReserve(s) ? code(s[0]) + s.slice(1) : s; };
-  const dec = (t) => String(t ?? '').replaceAll('#quot;', '"').replace(/#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).trim();
+  // `#58;` -> « : » ; un numéro qui n'est pas un caractère reste tel quel.
+  const caractere = (entite, n) => (Number(n) > 0x10ffff || (Number(n) >= 0xd800 && Number(n) <= 0xdfff) ? entite : String.fromCodePoint(Number(n)));
+  const dec = (t) => String(t ?? '').replaceAll('#quot;', '"').replace(/#(\d+);/g, caractere).trim();
   const sansGuillemets = (t) => dec(String(t ?? '').trim().replace(/^"([^"]*)"$/, '$1'));
   const ouPoints = (t) => (uneLigne(t) ? t : '…'); // un nom obligatoire laissé vide
 
@@ -68,6 +70,20 @@
       sortie.push(ecrire(e));
     }
     return sortie;
+  }
+
+  // Section en cours pendant la lecture. Une section sans élément serait perdue à la réécriture : refusée.
+  function suiviSections(elements) {
+    let debut = -1;
+    const vide = () => (debut === elements.length ? NON('section vide, qui serait perdue') : null);
+    const suivi = { nom: '', fin: vide };
+    suivi.motif = [RE_SECTION, (x) => {
+      const refus = vide();
+      suivi.nom = dec(x[1]);
+      debut = elements.length;
+      return refus;
+    }];
+    return suivi;
   }
 
   // Lit chaque ligne utile avec le premier motif qui convient ; s'arrête à la première incomprise.
@@ -164,14 +180,26 @@
     analyser(lignes, mot) {
       const e = registre({});
       const m = { mot, direction: '', etats: null, transitions: [] };
+      const decrits = new Set();
+      // Mermaid affiche toutes les descriptions d'un état ; ici, il n'a qu'un nom.
+      const decrire = (id, texte) => {
+        if (decrits.has(id)) return NON(`état décrit plusieurs fois : ${id}`);
+        decrits.add(id);
+        e.noter(id, { texte: dec(texte) });
+        return null;
+      };
       const refus = lire(lignes, [
         [RE_DIRECTION, (x) => { m.direction = x[1]; }],
-        [new RegExp(String.raw`^state\s+"([^"]*)"\s+as\s+(${ID})$`, 'u'), (x) => { e.noter(x[2], { texte: dec(x[1]) }); }],
+        [new RegExp(String.raw`^state\s+"([^"]*)"\s+as\s+(${ID})$`, 'u'), (x) => decrire(x[2], x[1])],
         [new RegExp(String.raw`^(\[\*\]|${ID})\s*-->\s*(\[\*\]|${ID})(?:\s*:\s*(.+))?$`, 'u'), (x) => {
           for (const id of [x[1], x[2]]) if (id !== BORNE) e.noter(id);
           m.transitions.push({ de: x[1], vers: x[2], texte: dec(x[3]) });
         }],
-        [new RegExp(String.raw`^(?!note\b|state\b|end\b)(${ID})(?:\s*:\s*(.+))?$`, 'u'), (x) => { e.noter(x[1], x[2] ? { texte: dec(x[2]) } : {}); }],
+        [new RegExp(String.raw`^(?!note\b|state\b|end\b)(${ID})(?:\s*:\s*(.+))?$`, 'u'), (x) => {
+          if (x[2]) return decrire(x[1], x[2]);
+          e.noter(x[1]);
+          return null;
+        }],
       ]);
       m.etats = e.liste();
       return refus || { ok: true, modele: m };
@@ -183,6 +211,8 @@
   const UNITES = [['h', 'heures'], ['d', 'jours'], ['w', 'semaines'], ['M', 'mois']];
   const RE_DATE = /^\d{4}-\d{2}-\d{2}$/;
   const RE_DUREE = /^(\d+(?:\.\d+)?)([hdwM])$/;
+  const RE_ID_TACHE = /^\w+$/; // Mermaid ne sait pas suivre (`after`) un identifiant accentué
+  const DUREE_MAX = 99999;
   const JOUR_MS = 86400000;
   const enJours = (d) => Date.UTC(...d.split('-').map((x, i) => Number(x) - (i === 1 ? 1 : 0))) / JOUR_MS;
   function aujourdhui() {
@@ -201,13 +231,13 @@
     const depart = jetons.pop();
     const id = jetons.pop() || '';
     const t = { id, etat, debut: '', apres: '', duree: 0, unite: 'd' };
-    if (id && !new RegExp(`^${ID}$`, 'u').test(id)) return null;
+    if (id && !RE_ID_TACHE.test(id)) return null;
     if (depart === undefined) {
       if (!precedente) return NON('la première tâche n’a pas de date de début');
       t.apres = precedente;
     } else if (RE_DATE.test(depart)) t.debut = depart;
     else {
-      const apres = new RegExp(String.raw`^after\s+(${ID})$`, 'u').exec(depart);
+      const apres = /^after\s+(\w+)$/.exec(depart);
       if (!apres) return null;
       t.apres = apres[1];
     }
@@ -231,7 +261,7 @@
   }
 
   function ligneTache(t) {
-    const champs = [t.etat, t.id, depart(t), nombre(t.duree, 0, 9999, 1) + t.unite].filter(Boolean);
+    const champs = [t.etat, t.id, depart(t), nombre(t.duree, 0, DUREE_MAX, 1) + t.unite].filter(Boolean);
     return `  ${encDebut(ouPoints(t.nom), COUPE)} :${champs.join(', ')}`;
   }
 
@@ -242,7 +272,7 @@
       nouveau: (m) => ({ section: m.taches.at(-1)?.section || '', nom: `Tâche ${m.taches.length + 1}`, etat: '', debut: m.taches.length ? '' : aujourdhui(), apres: m.taches.at(-1)?.id || '', duree: 3, unite: 'd' }),
       champs: [SECTION, { cle: 'nom', libelle: 'Tâche', genre: 'texte' }, { cle: 'etat', libelle: 'État', genre: 'choix', choix: ETATS_TACHE },
         { cle: 'apres', libelle: 'Commence', genre: 'ref', vers: 'taches', facultatif: true, extra: [['', 'à la date :']], avant: 'après : ' }, { cle: 'debut', libelle: 'Date de début', genre: 'date', si: (t) => !t.apres },
-        { cle: 'duree', libelle: 'Durée', genre: 'nombre', min: 0, max: 9999, pas: 1 }, { cle: 'unite', libelle: 'Unité', genre: 'choix', choix: UNITES }] }],
+        { cle: 'duree', libelle: 'Durée', genre: 'nombre', min: 0, max: DUREE_MAX, pas: 1 }, { cle: 'unite', libelle: 'Unité', genre: 'choix', choix: UNITES }] }],
     exemple: () => ({ titre: 'Planning', axe: '%d/%m', taches: [
       { id: 't1', section: 'Préparation', nom: 'Cadrage', etat: 'done', debut: aujourdhui(), apres: '', duree: 5, unite: 'd' },
       { id: 't2', section: 'Préparation', nom: 'Maquette', etat: 'active', debut: '', apres: 't1', duree: 1, unite: 'w' },
@@ -251,23 +281,23 @@
       ...parSection(m.taches, ligneTache)],
     analyser(lignes) {
       const m = { titre: '', axe: '', taches: [] };
+      const sections = suiviSections(m.taches);
       let format = '';
-      let section = '';
       const refus = lire(lignes, [
         motifTitre(m),
         [/^dateFormat\s+(\S.*)$/, (x) => { format = x[1].trim(); }],
         [/^axisFormat\s+(\S.*)$/, (x) => { m.axe = x[1].trim(); }],
-        [RE_SECTION, (x) => { section = dec(x[1]); }],
+        sections.motif,
         [/^(?!(?:excludes|includes|todayMarker|tickInterval|weekday|weekend|click|inclusiveEndDates|topAxis|displayMode)\b)([^:]+):(.+)$/i, (x, ligne) => {
           if (format !== 'YYYY-MM-DD') return NON('format de date non géré : ' + (format || 'absent'));
           const t = lireTache(x[2], m.taches.at(-1)?.id);
           if (!t) return nonGere(ligne);
           if (t.ok === false) return t;
-          m.taches.push({ id: t.id || idTacheLibre(m.taches), section, nom: dec(x[1]), etat: t.etat, debut: t.debut, apres: t.apres, duree: t.duree, unite: t.unite });
+          m.taches.push({ id: t.id || idTacheLibre(m.taches), section: sections.nom, nom: dec(x[1]), etat: t.etat, debut: t.debut, apres: t.apres, duree: t.duree, unite: t.unite });
           return null;
         }],
       ]);
-      if (refus) return refus;
+      if (refus || sections.fin()) return refus || sections.fin();
       // Un identifiant attribué ici peut être celui, écrit plus bas, d'une autre tâche.
       if (new Set(m.taches.map((t) => t.id)).size !== m.taches.length) return NON('identifiants de tâches en double');
       if (m.taches.some((t) => t.apres && !m.taches.some((u) => u.id === t.apres))) return NON('une tâche en suit une autre qui n’existe pas');
@@ -296,7 +326,7 @@
     const guillemet = reste.indexOf('"');
     if (guillemet >= 0 && (!/\s/.test(reste.charAt(guillemet - 1)) || reste.indexOf('"', guillemet + 1) !== reste.length - 1)) return false;
     const cles = (guillemet >= 0 ? reste.slice(0, guillemet) : reste).trim().replace(/^,/, '');
-    return !cles || cles.split(',').every((c) => c.trim() && c.trim().split(/\s+/).every((cle) => CLES.has(cle)));
+    return !cles || cles.split(',').every((c) => c.trim().split(/\s+/).every((cle) => CLES.has(cle)));
   }
   // « nom » seul -> « string nom » ; « int âge du client » -> « int âge_du_client ».
   function attribut(ligne) {
@@ -368,7 +398,7 @@
   // ───────────────────────── Parcours utilisateur ─────────────────────────
   const acteursPropres = (t) => uneLigne(t).split(',').map((x) => x.trim()).filter(Boolean);
   const parcours = {
-    id: 'parcours', nom: 'Parcours utilisateur', entete: /^journey$/,
+    id: 'parcours', nom: 'Parcours utilisateur', entete: /^journey$/, dieseCommente: true,
     reglages: [TITRE],
     listes: [{ cle: 'etapes', titre: 'Étapes', ajouter: 'Étape', nouveau: (m) => ({ section: m.etapes.at(-1)?.section || '', nom: `Étape ${m.etapes.length + 1}`, note: 3, acteurs: m.etapes.at(-1)?.acteurs || '' }), champs: [
       SECTION, { cle: 'nom', libelle: 'Étape', genre: 'texte' }, { cle: 'note', libelle: 'Satisfaction', genre: 'choix', nombre: true, choix: [[1, '1 — très mauvais'], [2, '2 — mauvais'], [3, '3 — moyen'], [4, '4 — bon'], [5, '5 — excellent']] },
@@ -381,23 +411,24 @@
       })],
     analyser(lignes) {
       const m = { titre: '', etapes: [] };
-      let section = '';
+      const sections = suiviSections(m.etapes);
       const refus = lire(lignes, [
         motifTitre(m),
-        [RE_SECTION, (x) => { section = dec(x[1]); }],
-        [/^([^:]+):\s*([0-5])\s*(?::([^:]*))?$/, (x) => { m.etapes.push({ section, nom: dec(x[1]), note: Number(x[2]), acteurs: acteursPropres(dec(x[3])).join(', ') }); }],
+        sections.motif,
+        [/^([^:]+):\s*([0-5])\s*(?::([^:]*))?$/, (x) => { m.etapes.push({ section: sections.nom, nom: dec(x[1]), note: Number(x[2]), acteurs: acteursPropres(dec(x[3])).join(', ') }); }],
       ]);
-      return refus || { ok: true, modele: m };
+      return refus || sections.fin() || { ok: true, modele: m };
     },
   };
 
   // ───────────────────────── Camembert ─────────────────────────
+  const VALEUR_MAX = 1e15;
   const camembert = {
     id: 'camembert', nom: 'Camembert', entete: /^pie(?:\s+(showData))?(?:\s+title\s+(\S.*))?$/,
     reglages: [TITRE, { cle: 'valeurs', libelle: 'Valeurs dans la légende', genre: 'choix', choix: [['', 'Non'], ['oui', 'Oui']] }],
-    listes: [{ cle: 'parts', titre: 'Parts', ajouter: 'Part', nouveau: (m) => ({ nom: `Part ${m.parts.length + 1}`, valeur: 10 }), champs: [{ cle: 'nom', libelle: 'Nom de la part', genre: 'texte' }, { cle: 'valeur', libelle: 'Valeur', genre: 'nombre', min: 0, max: 1e12, pas: 'any' }] }],
+    listes: [{ cle: 'parts', titre: 'Parts', ajouter: 'Part', nouveau: (m) => ({ nom: `Part ${m.parts.length + 1}`, valeur: 10 }), champs: [{ cle: 'nom', libelle: 'Nom de la part', genre: 'texte' }, { cle: 'valeur', libelle: 'Valeur', genre: 'nombre', min: 0, max: VALEUR_MAX, pas: 'any' }] }],
     exemple: () => ({ titre: 'Répartition', valeurs: 'oui', parts: [{ nom: 'Développement', valeur: 50 }, { nom: 'Tests', valeur: 30 }, { nom: 'Documentation', valeur: 20 }] }),
-    generer: (m) => [`pie${m.valeurs ? ' showData' : ''}${uneLigne(m.titre) && ' title ' + enc(m.titre)}`, ...m.parts.map((p) => `  "${enc(ouPoints(p.nom))}" : ${nombre(p.valeur, 0, 1e12, 0)}`)],
+    generer: (m) => [`pie${m.valeurs ? ' showData' : ''}${uneLigne(m.titre) && ' title ' + enc(m.titre)}`, ...m.parts.map((p) => `  "${enc(ouPoints(p.nom))}" : ${nombre(p.valeur, 0, VALEUR_MAX, 0)}`)],
     analyser(lignes, mot, entete) {
       const m = { titre: dec(entete[2]), valeurs: entete[1] ? 'oui' : '', parts: [] };
       const refus = lire(lignes, [
@@ -411,7 +442,7 @@
 
   // ───────────────────────── Frise chronologique ─────────────────────────
   const frise = {
-    id: 'frise', nom: 'Frise chronologique', entete: /^timeline$/,
+    id: 'frise', nom: 'Frise chronologique', entete: /^timeline$/, dieseCommente: true,
     reglages: [TITRE],
     listes: [{ cle: 'periodes', titre: 'Périodes', ajouter: 'Période', nouveau: (m) => ({ section: m.periodes.at(-1)?.section || '', periode: `Période ${m.periodes.length + 1}`, evenements: 'Évènement' }), champs: [
       SECTION, { cle: 'periode', libelle: 'Date ou période', genre: 'texte' }, { cle: 'evenements', libelle: 'Évènements, un par ligne', genre: 'lignes' }] }],
@@ -420,20 +451,20 @@
       ...parSection(m.periodes, (p) => `  ${encDebut(ouPoints(p.periode), COUPE)}${lignesDe(p.evenements).map(suiteTexte).join('')}`)],
     analyser(lignes) {
       const m = { titre: '', periodes: [] };
-      let section = '';
+      const sections = suiviSections(m.periodes);
       const couper = (t) => t.split(/:(?=\s|$)/).map(dec).filter(Boolean).join('\n');
       const refus = lire(lignes, [
         motifTitre(m),
-        [RE_SECTION, (x) => { section = dec(x[1]); }],
+        sections.motif,
         [/^:\s+(\S.*)$/, (x, ligne) => {
           const p = m.periodes.at(-1);
           if (!p) return nonGere(ligne);
           p.evenements = [p.evenements, couper(x[1])].filter(Boolean).join('\n');
           return null;
         }],
-        [/^([^:]+)(?::\s+(\S.*))?$/, (x) => { m.periodes.push({ section, periode: dec(x[1]), evenements: couper(x[2] || '') }); }],
+        [/^([^:]+)(?::\s+(\S.*))?$/, (x) => { m.periodes.push({ section: sections.nom, periode: dec(x[1]), evenements: couper(x[2] || '') }); }],
       ]);
-      return refus || { ok: true, modele: m };
+      return refus || sections.fin() || { ok: true, modele: m };
     },
   };
 
@@ -485,7 +516,6 @@
 
   const RE_IDEE_BORDEE = /^[^()[\]{}:]*(?:(\(\()(.+)\)\)|(\[)(.+)\]|(\()(.+)\))$/;
   function formeDe(bordee) {
-    if (!bordee) return 'simple';
     if (bordee[1]) return 'cercle';
     return bordee[3] ? 'rectangle' : 'arrondi';
   }
@@ -493,8 +523,10 @@
   function lireIdee(ligne) {
     const bordee = RE_IDEE_BORDEE.exec(ligne);
     const brut = bordee ? bordee[2] ?? bordee[4] ?? bordee[6] : ligne;
+    if (ligne.startsWith('::')) return null;
+    if (!bordee) return /[()[\]{}`]/.test(brut) ? null : { texte: dec(brut), forme: 'simple' }; // ses guillemets s'affichent
     const entreGuillemets = /^"[^"]*"$/.test(brut.trim());
-    if (ligne.startsWith('::') || (!entreGuillemets && /[()[\]{}`"]/.test(brut))) return null;
+    if (!entreGuillemets && /[()[\]{}`"]/.test(brut)) return null;
     return { texte: sansGuillemets(brut), forme: formeDe(bordee) };
   }
 
@@ -540,18 +572,42 @@
   const generer = (modele) => typeDe(modele).generer(modele).join('\n');
   const estVide = (modele) => !modele[typeDe(modele).listes[0].cle].length;
 
+  // Ce qu'aucun type ne sait réécrire : titre d'accessibilité, classe de style, entité HTML ou Mermaid (`#lt;`).
+  function estIntruse(ligne) {
+    if (/^\s*acc(?:Title|Descr)\b/i.test(ligne) || /#(?!quot;|\d+;)\w+;|&#?\w+;/.test(ligne)) return true;
+    return !/^\s*title\b/.test(ligne) && ligne.replace(/"[^"]*"/g, '').includes(':::');
+  }
+
+  // Une valeur que les champs de saisie n'admettent pas serait rabotée à la réécriture.
+  function valeurHorsLimites(modele) {
+    const refusee = (c, v) => (c.genre === 'nombre' && (v < c.min || v > c.max)) || (c.nombre && !c.choix.some(([admise]) => admise === v));
+    for (const l of typeDe(modele).listes) {
+      for (const c of l.champs) {
+        const e = modele[l.cle].find((x) => refusee(c, x[c.cle]));
+        if (e) return NON(`valeur hors limites : ${c.libelle.toLowerCase()} ${e[c.cle]}`);
+      }
+    }
+    return null;
+  }
+
   function analyser(source) {
     const lignes = String(source).replaceAll('\r', '').split('\n');
     if (lignes.some((l) => /^\s*%%\{/.test(l)) || lignes.find((l) => l.trim())?.trim() === '---') return NON('réglages propres au diagramme (thème, configuration)');
     if (lignes.some((l) => /^\s*%%/.test(l))) return NON('commentaire (%%) qui serait perdu');
+    const intruse = lignes.find(estIntruse);
+    if (intruse) return nonGere(intruse);
     const k = lignes.findIndex((l) => l.trim());
     if (k < 0) return NON('diagramme vide');
     const entete = lignes[k].trim();
     for (const t of TYPES) {
       const m = t.entete.exec(entete);
       if (!m) continue;
+      const remarque = t.dieseCommente && lignes.find((l) => /#(?!quot;|\d+;)/.test(l)); // « # » : remarque pour Mermaid
+      if (remarque) return nonGere(remarque);
       const lu = t.analyser(lignes.slice(k + 1), entete, m);
-      return lu.ok ? { ok: true, modele: { type: t.id, ...lu.modele } } : lu;
+      if (!lu.ok) return lu;
+      const modele = { type: t.id, ...lu.modele };
+      return valeurHorsLimites(modele) || { ok: true, modele };
     }
     return NON(`type de diagramme non géré : ${entete.split(/\s/)[0]}`);
   }
@@ -575,7 +631,7 @@
 
   // Donne une valeur saisie (texte d'un champ de formulaire) à un réglage du diagramme ou à un élément.
   function regler(modele, cible, champ, valeur) {
-    cible[champ.cle] = champ.genre === 'nombre' || champ.genre === 'niveau' || champ.nombre ? nombre(valeur, champ.min ?? 0, champ.max ?? 1e12, champ.min ?? 0) : valeur;
+    cible[champ.cle] = champ.genre === 'nombre' || champ.genre === 'niveau' || champ.nombre ? nombre(valeur, champ.min ?? 0, champ.max ?? VALEUR_MAX, champ.min ?? 0) : valeur;
     normaliser(modele);
   }
 

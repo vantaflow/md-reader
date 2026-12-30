@@ -72,7 +72,8 @@
     try {
       for (const code of blocs) {
         const svg = await svgDiagramme(code.textContent);
-        if (svg) code.closest('pre').replaceWith(await fabriquer(svg));
+        const image = svg && await Promise.resolve(fabriquer(svg)).catch(() => null);
+        if (image) code.closest('pre').replaceWith(image); // sinon son code reste, et la suite est traitée
       }
     } finally {
       if (sombre) configurerMermaid(true);

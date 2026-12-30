@@ -30,14 +30,18 @@
     return { l, c };
   }
 
-  const afficher = ({ total, courante }) => {
+  const afficher = ({ total, courante, incomplet }) => {
     const sansResultat = !!refs.texte.value && !total;
-    refs.compte.textContent = total ? `${courante} / ${total}` : '';
+    const auMoins = incomplet ? ' et plus' : '';
+    refs.compte.textContent = total ? `${courante} / ${total}${auMoins}` : '';
     if (sansResultat) refs.compte.textContent = 'Aucun résultat';
     refs.compte.classList.toggle('vide', sansResultat);
     for (const b of refs.siTrouve) b.disabled = !total;
   };
-  function lancer() { afficher(recherche().chercher({ recherche: refs.texte.value, casse: refs.casse.checked, motEntier: refs.mot.checked })); }
+  const parametres = () => ({ recherche: refs.texte.value, casse: refs.casse.checked, motEntier: refs.mot.checked });
+  function lancer() { afficher(recherche().chercher(parametres())); }
+  // Un autre document (ou une autre version) vient d'arriver dans la page : le compte se refait, sans rien déplacer.
+  function actualiser() { if (barre && !barre.hidden) afficher(recherche().chercher(parametres(), { montrer: false })); }
   const avancer = (pas) => afficher(recherche().avancer(pas));
   const remplacer = () => afficher(recherche().remplacer(refs.par.value));
   function remplacerTout() {
@@ -105,5 +109,5 @@
   }, true);
 
   window.commands.register({ id: 'document:rechercher', titre: 'Rechercher et remplacer dans la page (mode Document)', executer: ouvrir });
-  window.mdr.rechercheDocument = { ouvrir, fermer };
+  window.mdr.rechercheDocument = { ouvrir, fermer, actualiser };
 })();

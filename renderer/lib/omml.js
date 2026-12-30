@@ -66,7 +66,8 @@
   // Conteneurs sans effet propre : leur contenu se lit à leur place.
   const TRANSPARENTS = new Set(['mrow', 'semantics', 'mpadded', 'math']);
   const deplier = (noeuds) => noeuds.flatMap((e) => (TRANSPARENTS.has(e.nom) && !estDelimite(e) ? deplier(elements(e)) : [e]));
-  const estCloture = (e) => !!e && e.nom === 'mo' && e.attrs.fence === 'true';
+  // `\bigl(` porte aussi `fence`, avec une taille fixe : c'est un simple signe.
+  const estCloture = (e) => e?.nom === 'mo' && e.attrs.fence === 'true' && !e.attrs.minsize;
 
   // `\left … \right` : KaTeX en fait un mrow qui commence (et finit) par une clôture extensible.
   function estDelimite(e) {

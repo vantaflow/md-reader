@@ -205,3 +205,46 @@ test('estVide, et types inconnus ou réglés à la main refusés', () => {
   refuse('---\ntitle: x\n---\npie\n  "A" : 1', /réglages/);
   refuse('pie\n  %% remarque à garder\n  "A" : 1', /commentaire/);
 });
+
+// ── Rien ne se perd : un diagramme existant est réécrit fidèlement, ou refusé ──
+test('état décrit deux fois : refusé, Mermaid affiche les deux descriptions', () => {
+  refuse('stateDiagram-v2\n  state "Moteur" as M\n  M : En marche\n  M : Vitesse 30', /décrit plusieurs fois/);
+  refuse('stateDiagram-v2\n  M : En marche\n  M : En marche', /décrit plusieurs fois/);
+});
+
+test('titres d’accessibilité, classes de style et remarques « # » : refusés partout', () => {
+  for (const t of ML.TYPES) {
+    const [entete, ...reste] = ML.generer(ML.modeleVide(t.id)).split('\n');
+    for (const ligne of ['  accTitle: Mon schéma', '  accDescr: Une description', '  accDescr {', '  A:::urgent', ...(t.id === 'mindmap' ? [] : ['  # remarque'])]) refuse([entete, ligne, ...reste].join('\n'), /non géré/);
+  }
+});
+
+test('entités : les nôtres se relisent, les autres sont refusées, un numéro impossible reste du texte', () => {
+  for (const entite of ['#lt;', '#amp;', '#nbsp;', '&amp;', '&#60;']) refuse(`stateDiagram-v2\n  A --> B : x ${entite} 3`, /non géré/);
+  assert.equal(aller('stateDiagram-v2\n  A --> B : x #60; 3').modele.transitions[0].texte, 'x < 3');
+  assert.equal(aller('pie\n  "Ticket #1234567; suite" : 2').modele.parts[0].nom, 'Ticket #1234567; suite');
+});
+
+test('carte mentale : retours à la ligne et guillemets gardés', () => {
+  const code = 'mindmap\n  Projet\n    Une idée<br/>sur deux lignes\n    "Citation"';
+  assert.deepEqual(aller(code).modele.idees.map((i) => i.texte), ['Projet', 'Une idée<br/>sur deux lignes', '"Citation"']);
+  assert.match(retour(code), /Une idée<br\/>sur deux lignes\n {4}#quot;Citation#quot;$/);
+});
+
+test('Gantt : un identifiant que Mermaid ne sait pas suivre est refusé', () => {
+  refuse('gantt\n dateFormat YYYY-MM-DD\n Cadrage :étude, 2026-01-05, 5d\n Maquette :3d', /non géré/);
+});
+
+test('valeurs hors limites : refusées à la lecture, jamais rabotées en silence', () => {
+  assert.equal(aller('gantt\n dateFormat YYYY-MM-DD\n Règne :r, 1900-01-01, 1950-01-01').modele.taches[0].duree, 18262);
+  assert.match(retour('gantt\n dateFormat YYYY-MM-DD\n Règne :r, 1900-01-01, 1950-01-01'), /18262d/);
+  refuse('gantt\n dateFormat YYYY-MM-DD\n Ère :r, 1900-01-01, 9999999d', /hors limites/);
+  assert.match(retour('pie\n  "Dette" : 3200000000000'), /3200000000000$/);
+  refuse('journey\n  Attendre: 0: Client', /hors limites/);
+});
+
+test('une section sans élément est refusée, elle disparaîtrait', () => {
+  refuse('gantt\n dateFormat YYYY-MM-DD\n section À venir\n section Suite\n A :a, 2026-01-05, 5d', /section vide/);
+  refuse('journey\n  section Avant\n    Chercher: 4\n  section Après', /section vide/);
+  refuse('timeline\n  section Vide\n  section Pleine\n  2002 : x', /section vide/);
+});

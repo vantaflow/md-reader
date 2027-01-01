@@ -23,6 +23,9 @@ import {
 import katex from 'katex';
 import { schema } from './schema.js';
 import { analyserMarkdown, serialiserMarkdown } from './markdown.js';
+import { greffonPages, creerPaginateur } from './pages.js';
+import { greffonEmoji } from './emoji.js';
+import { greffonRecherche, rechercheEnCours, lancerRecherche, avancer, chercher, remplacer, OCCURRENCES_MAX } from './recherche.js';
 
 const N = schema.nodes;
 const M = schema.marks;
@@ -564,6 +567,9 @@ export function creerEditeurDocument(parent, opts = {}) {
       tableEditing(),
       dropCursor(),
       gapCursor(),
+      greffonPages(),
+      greffonEmoji(),
+      greffonRecherche(),
       new Plugin({
         props: {
           // Annuler / Rétablir du menu natif (Édition) : même historique que Cmd+Z.
@@ -629,6 +635,16 @@ export function creerEditeurDocument(parent, opts = {}) {
     },
   });
 
+  // Montre l'occurrence courante sans prendre le focus à la barre de recherche, et y place la sélection.
+  function montrerOccurrence() {
+    const { plages, courante } = rechercheEnCours(vue.state);
+    const p = plages[courante];
+    if (!p) return;
+    vue.dispatch(vue.state.tr.setSelection(TextSelection.create(vue.state.doc, p.from, p.to)));
+    const marque = vue.dom.querySelector('.trouve.courant');
+    if (marque) marque.scrollIntoView({ block: 'center', inline: 'nearest' });
+  }
+
   const lancer = (c) => { const r = c(vue.state, vue.dispatch, vue); vue.focus(); return r; };
 
   const api = {
@@ -655,6 +671,44 @@ export function creerEditeurDocument(parent, opts = {}) {
     onEtat(f) { ecouteursEtat.add(f); return () => ecouteursEtat.delete(f); },
     focus: () => vue.focus(),
     detruire: () => vue.destroy(),
+
+    // ── Vraies pages ── `page` : l'élément qui contient l'éditeur ; voir pages.js.
+    paginateur: (page, options) => creerPaginateur({ vue, page, ...options }),
+
+    // ── Recherche dans la page ── chaque appel rend { total, courante } (courante : de 1 à total, 0 si rien).
+    recherche: {
+      etat() { const { plages, courante } = rechercheEnCours(vue.state); return { total: plages.length, courante: courante + 1, incomplet: plages.length >= OCCURRENCES_MAX }; },
+      // `montrer` : amener la première occurrence à l'écran (pas quand le document vient de changer tout seul).
+      chercher(parametres, { montrer = true } = {}) {
+        vue.dispatch(lancerRecherche(vue.state, parametres, vue.state.selection.from));
+        if (montrer) montrerOccurrence();
+        return api.recherche.etat();
+      },
+      avancer(pas) {
+        vue.dispatch(avancer(vue.state, pas));
+        montrerOccurrence();
+        return api.recherche.etat();
+      },
+      remplacer(texte) {
+        const { parametres, plages, courante } = rechercheEnCours(vue.state);
+        const p = plages[courante];
+        if (!p) return api.recherche.etat();
+        vue.dispatch(remplacer(vue.state.tr, [p], texte));
+        // La suite, après le texte posé : remplacer « a » par « aa » n'y revient pas sans fin.
+        vue.dispatch(lancerRecherche(vue.state, parametres, p.from + texte.length));
+        montrerOccurrence();
+        return api.recherche.etat();
+      },
+      // Rend le nombre de remplacements (une seule étape à annuler).
+      remplacerTout(texte) {
+        const { parametres } = rechercheEnCours(vue.state);
+        const plages = parametres ? chercher(vue.state.doc, parametres, Infinity) : [];
+        if (plages.length) vue.dispatch(remplacer(vue.state.tr, plages, texte));
+        return plages.length;
+      },
+      fermer() { vue.dispatch(lancerRecherche(vue.state, null, 0)); vue.focus(); },
+      selection: () => vue.state.doc.textBetween(vue.state.selection.from, vue.state.selection.to, '\n'),
+    },
 
     annuler: () => lancer(undo),
     refaire: () => lancer(redo),

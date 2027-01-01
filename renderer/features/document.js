@@ -28,6 +28,7 @@
   let trame = 0;
   let installe = false;
   let origine = null; // méthodes d'origine de l'éditeur CodeMirror
+  let paginateur = null; // découpe la page en vraies feuilles (renderer/document/pages.js)
 
   const el = (tag, classe, texte) => { const e = document.createElement(tag); if (classe) e.className = classe; if (texte !== undefined) e.textContent = texte; return e; };
   const annoncer = (m) => { if (typeof annoncerLot === 'function') annoncerLot(m); };
@@ -314,6 +315,7 @@
     }
     ajusterZoom();
     if (typeof planifierPagination === 'function') planifierPagination();
+    if (paginateur) paginateur.planifier();
     if (window.mdr.ruban) window.mdr.ruban.rafraichir();
   }
 
@@ -325,17 +327,19 @@
     const dispo = zone.clientWidth - 40;
     const auto = Math.min(1, dispo / largeur);
     page.style.zoom = String(Math.max(0.3, Math.min(auto, 3) * zoomUtilisateur).toFixed(3));
-    majNombrePages();
   }
 
-  function majNombrePages() {
+  function majNombrePages(n) {
     const info = document.getElementById('document-pages');
-    if (!info || !page) return;
-    const [, h] = dimensionsPage();
-    const hautMm = page.scrollHeight / 3.7795;
-    const n = Math.max(1, Math.ceil(hautMm / h - 0.02));
-    info.textContent = `≈ ${n} page${n > 1 ? 's' : ''}`;
+    if (info) info.textContent = `${n} page${n > 1 ? 's' : ''}`;
   }
+
+  const PX_PAR_MM = 96 / 25.4;
+  const enPixels = () => ({
+    hauteur: dimensionsPage()[1] * PX_PAR_MM,
+    margeHaut: reglages.get('margeA4Haut') * PX_PAR_MM,
+    margeBas: reglages.get('margeA4Bas') * PX_PAR_MM,
+  });
 
   function definirZoom(z) { zoomUtilisateur = z; ajusterZoom(); }
 
@@ -376,8 +380,9 @@
     ctrl.onChange(() => {
       sale = true;
       if (!trame) trame = requestAnimationFrame(() => { trame = 0; pousser(); });
-      majNombrePages();
+      paginateur.planifier();
     });
+    paginateur = ctrl.paginateur(page, { dimensions: enPixels, surPages: majNombrePages });
     if (window.mdr.ruban) window.mdr.ruban.construire(racine, ctrl);
     // Le ruban se place au-dessus de la zone de page.
     const ruban = document.getElementById('ruban');
@@ -401,6 +406,13 @@
     try { origine.set(md); } finally { enPoussee = false; }
   }
 
+  // Un autre texte arrive dans la page (onglet, fichier modifié sur disque, insertion par une autre fonction).
+  function recharger(texte) {
+    ctrl.charger(texte);
+    paginateur.planifier();
+    if (window.mdr.rechercheDocument) window.mdr.rechercheDocument.actualiser();
+  }
+
   function installerEnveloppes() {
     if (installe) return;
     const ed = editeur();
@@ -410,13 +422,13 @@
     ed.getValue = () => { if (actif && sale) pousser(); return origine.get(); };
     ed.setValue = (s) => {
       origine.set(s);
-      if (actif && !enPoussee) { dernierTexte = s; sale = false; ctrl.charger(s); }
+      if (actif && !enPoussee) { dernierTexte = s; sale = false; recharger(s); }
     };
     ed.view.dispatch = (...args) => {
       origine.dispatch(...args);
       if (actif && !enPoussee) {
         const t = origine.get();
-        if (t !== dernierTexte) { dernierTexte = t; sale = false; ctrl.charger(t); }
+        if (t !== dernierTexte) { dernierTexte = t; sale = false; recharger(t); }
       }
     };
   }
@@ -448,6 +460,7 @@
     majBouton();
     if (window.mdr.ruban) window.mdr.ruban.rafraichir();
     ajusterZoom();
+    paginateur.paginer(); // tout de suite : pas de page unique qui se découpe sous les yeux
     ctrl.focus();
     if (reglages.get('modeEdition') !== 'document') reglages.set('modeEdition', 'document');
     return true;
@@ -460,6 +473,7 @@
     main.classList.remove('mode-document');
     corps.classList.remove('mode-document');
     fermerMenu();
+    if (window.mdr.rechercheDocument) window.mdr.rechercheDocument.fermer();
     majBouton();
     const ed = editeur();
     if (typeof planifierPagination === 'function') planifierPagination();
@@ -572,6 +586,7 @@
     menuTableau: (x, y) => ouvrirMenu(x, y, entreesTableau()),
     fermerMenu,
     page: () => page,
+    paginer: () => paginateur?.paginer(),
   };
   void MV;
   void SD;

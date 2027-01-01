@@ -3,10 +3,12 @@
 // ```mermaid dans un document Markdown. Fonctions pures, sans DOM. Format UMD :
 // CommonJS pour les tests node, global `window.mdrMermaid` dans le renderer.
 //
-// Deux types de diagramme sont éditables :
+// Deux types de diagramme sont décrits ici :
 //   - organigramme (`flowchart` / `graph`) : nœuds (rectangle, arrondi, losange,
 //     cercle), liens (flèche, trait, pointillé, épais) avec texte, direction ;
 //   - séquence (`sequenceDiagram`) : participants et messages en liste.
+// Les autres (classes, états, Gantt, entités, parcours, camembert, frise, quadrant, carte mentale) sont
+// dans renderer/lib/mermaid-listes.js ; `modeleVide`, `generer`, `analyser` et `estVide` y aiguillent.
 // Tout autre contenu (sous-graphes, styles, notes, boucles…) est « non reconnu » :
 // `analyser` répond `{ ok: false, raison }` et l'éditeur s'ouvre en lecture seule,
 // le code n'est jamais réécrit.
@@ -14,9 +16,11 @@
 // Les positions des nœuds sur le canevas sont mémorisées dans un commentaire
 // Mermaid (`%% mdr:pos A=10,20;B=…`) que Mermaid ignore.
 (function (racine, fabrique) {
-  if (typeof module === 'object' && module.exports) module.exports = fabrique();
-  else racine.mdrMermaid = fabrique();
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = fabrique(require('./mermaid-listes.js'));
+  else racine.mdrMermaid = fabrique(racine.mdrMermaidListes);
+})(typeof self !== 'undefined' ? self : this, function (ML) {
+  // Types proposés à la création : [identifiant, nom affiché].
+  const TYPES = [['flowchart', 'Organigramme'], ['sequence', 'Séquence (participants et messages)'], ...ML.TYPES.map((t) => [t.id, t.nom])];
   const FORMES = ['rectangle', 'arrondi', 'losange', 'cercle'];
   const DIRECTIONS = ['TB', 'TD', 'BT', 'LR', 'RL'];
   const STYLES_LIEN = ['fleche', 'trait', 'pointille', 'epais'];
@@ -41,6 +45,7 @@
   // ───────────────────────── Modèles ─────────────────────────
 
   function modeleVide(type) {
+    if (ML.TYPES.some((t) => t.id === type)) return ML.modeleVide(type);
     if (type === 'sequence') {
       return {
         type: 'sequence',
@@ -127,7 +132,13 @@
   }
 
   function generer(modele) {
+    if (ML.typeDe(modele)) return ML.generer(modele);
     return modele.type === 'sequence' ? genererSequence(modele) : genererFlowchart(modele);
+  }
+
+  function estVide(modele) {
+    if (ML.typeDe(modele)) return ML.estVide(modele);
+    return !(modele.type === 'sequence' ? modele.participants : modele.noeuds).length;
   }
 
   // ───────────────────────── Relecture ─────────────────────────
@@ -267,9 +278,42 @@
     return { ok: true, modele: { type: 'sequence', participants: [...participants.values()], messages } };
   }
 
+  // Mots et nombres d'un code, entités décodées ; « 45.50 » et « 45.5 » sont le même nombre.
+  const motsDe = (code) => (decoderTexte(code).replace(/#(\d+);/g, (_, n) => String.fromCodePoint(Math.min(Number(n), 0x10ffff))).match(/\d+(?:\.\d+)?|[\p{L}\p{N}]+/gu) || [])
+    .map((mot) => (/^\d/.test(mot) ? String(Number(mot)) : mot));
+
+  // Filet de sécurité : premier mot de `avant` absent de `apres`, ou null. Réécrire un diagramme ne doit rien perdre,
+  // même d'une construction que la lecture aurait mal comprise.
+  function motPerdu(avant, apres) {
+    const presents = new Set(motsDe(apres));
+    return motsDe(avant).find((mot) => !presents.has(mot)) ?? null;
+  }
+
+  // « root((Projet)) » -> « ((Projet)) »
+  function sansIdentifiant(ligne) {
+    const bord = ligne.search(/[([]/);
+    return bord > 0 && !/[)\]{}"]/.test(ligne.slice(0, bord)) ? ligne.slice(bord) : ligne;
+  }
+
+  // Ce qui change légitimement à la réécriture : positions des nœuds, date de fin d'une tâche (devenue une durée),
+  // identifiant d'une idée de carte mentale (jamais affiché).
+  function sansReecrit(code, type) {
+    const texte = String(code).replace(/^[ \t]*%%[ \t]*mdr:pos.*$/gm, '');
+    if (type === 'gantt') return texte.replace(/\d{4}-\d{2}-\d{2}/g, '');
+    return type === 'mindmap' ? texte.split('\n').map(sansIdentifiant).join('\n') : texte;
+  }
+
   // Lit un code Mermaid : { ok: true, modele } ou { ok: false, raison }.
   function analyser(code) {
-    const lignes = String(code).replace(/\r/g, '').split('\n');
+    const lu = lire(code);
+    if (!lu.ok) return lu;
+    const perdu = motPerdu(sansReecrit(code, lu.modele.type), generer(lu.modele));
+    return perdu === null ? lu : NON(`une partie du code serait perdue (« ${perdu} »)`);
+  }
+
+  function lire(code) {
+    const lignes = String(code).replaceAll('\r', '').split('\n');
+    if (lignes.some((l) => /^\s*%%(?!\s*mdr:pos\b)/.test(l))) return NON('réglage ou commentaire (%%) qui serait perdu');
     let k = 0;
     while (k < lignes.length && (!lignes[k].trim() || lignes[k].trim().startsWith('%%'))) k += 1;
     if (k >= lignes.length) return NON('diagramme vide');
@@ -278,8 +322,7 @@
     let m = /^(flowchart|graph)(?:\s+(TB|TD|BT|RL|LR))?$/.exec(entete);
     if (m) return analyserFlowchart(reste, m[1], m[2] || 'TD');
     if (/^sequenceDiagram$/.test(entete)) return analyserSequence(reste);
-    const type = entete.split(/\s/)[0];
-    return NON(`type de diagramme non géré : ${type}`);
+    return ML.analyser(code);
   }
 
   // ───────────────────────── Disposition ─────────────────────────
@@ -364,8 +407,8 @@
   }
 
   return {
-    FORMES, DIRECTIONS, STYLES_LIEN, TYPES_MESSAGE,
+    TYPES, FORMES, DIRECTIONS, STYLES_LIEN, TYPES_MESSAGE,
     modeleVide, ajouterNoeud, supprimerNoeud, relier, ajouterParticipant, supprimerParticipant,
-    generer, analyser, disposer, trouverBlocs, formaterBloc, remplacerBloc, blocA,
+    generer, analyser, motPerdu, estVide, disposer, trouverBlocs, formaterBloc, remplacerBloc, blocA,
   };
 });

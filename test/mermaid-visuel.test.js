@@ -98,14 +98,26 @@ test('organigramme non reconnu : sous-graphe, style, forme exotique, liens multi
     'flowchart TD\n  A[[Sous-routine]] --> B',
     'flowchart TD\n  A --> B & C',
     'flowchart TD\n  A --o B',
-    'pie title Pets\n  "Dogs" : 386',
-    'gantt\n  title x',
+    'gitGraph\n  commit',
     '',
   ]) {
     const r = MV.analyser(code);
     assert.equal(r.ok, false, code);
     assert.ok(r.raison && r.raison.length > 3);
   }
+});
+
+test('les autres types passent par mermaid-listes, avec la même interface', () => {
+  assert.equal(MV.TYPES.length, 11);
+  for (const [type] of MV.TYPES) {
+    const m = MV.modeleVide(type);
+    assert.equal(m.type, type);
+    assert.equal(MV.estVide(m), false);
+    const lu = MV.analyser(MV.generer(m));
+    assert.ok(lu.ok, `${type} : ${lu.raison}`);
+    assert.equal(lu.modele.type, type);
+  }
+  assert.equal(MV.analyser('pie title Animaux\n  "Chiens" : 386').modele.parts[0].valeur, 386);
 });
 
 test('séquence : génération et relecture', () => {
@@ -206,4 +218,24 @@ test('insertion : bloc formaté avec des barrières assez longues', () => {
 test('un diagramme lu puis régénéré garde sa structure (aller-retour)', () => {
   const source = 'flowchart TD\n  A(Début)\n  B[Étape 1]\n  C{Choix ?}\n  A --> B\n  B --> C\n  C -->|oui| A\n  %% mdr:pos A=30,30;B=30,140;C=30,250';
   assert.equal(MV.generer(lire(source)), source);
+});
+
+test('organigramme et séquence : thème et commentaires refusés, ils seraient perdus', () => {
+  for (const code of [
+    "%%{init: {'theme':'forest'}}%%\nflowchart TD\n  A --> B",
+    'flowchart TD\n  %% à garder\n  A --> B',
+    '%% en tête\nsequenceDiagram\n  A->>B: x',
+    '---\ntitle: x\n---\nflowchart TD\n  A --> B',
+  ]) assert.equal(MV.analyser(code).ok, false, code);
+  assert.equal(MV.analyser('flowchart TD\n  A --> B\n  %% mdr:pos A=1,2;B=3,4').ok, true);
+});
+
+test('filet de sécurité : un mot du code absent du code réécrit fait refuser le diagramme', () => {
+  assert.equal(MV.motPerdu('flowchart TD\n A[Bonjour le monde] --> B', 'flowchart TD\n A[Bonjour monde] --> B'), 'le');
+  assert.equal(MV.motPerdu('pie\n "A" : 45.50', 'pie\n "A" : 45.5'), null);
+  assert.equal(MV.motPerdu('pie\n "A #58; B" : 1', 'pie\n "A : B" : 1'), null);
+  // Le même participant déclaré deux fois sous deux noms : le premier nom disparaîtrait.
+  const lu = MV.analyser('sequenceDiagram\n  participant A as Alice\n  participant A as Martine\n  A->>B: x');
+  assert.equal(lu.ok, false);
+  assert.match(lu.raison, /Alice/);
 });

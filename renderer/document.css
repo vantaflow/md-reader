@@ -3,7 +3,7 @@
    .menu-contextuel, propres à leurs fenêtres). Aucune règle de la 1.9 n'est modifiée. */
 
 /* ───────── Disposition ───────── */
-#document { display: none; flex-direction: column; min-height: 0; min-width: 0; background: var(--bg-alt); overflow: hidden; }
+#document { position: relative; display: none; flex-direction: column; min-height: 0; min-width: 0; background: var(--bg-alt); overflow: hidden; }
 main.mode-document { grid-template-columns: var(--largeur-panneau) 1fr; }
 main.mode-document.no-sidebar { grid-template-columns: 1fr; }
 main.mode-document #editor { display: none; }
@@ -17,17 +17,36 @@ body.focus main.mode-document #ruban, body.focus-editeur #ruban { display: none;
   position: relative; box-sizing: border-box; margin: 0 auto;
   width: var(--page-largeur, 210mm); min-height: var(--page-hauteur, 297mm);
   padding: var(--a4-marge-haut, 18mm) var(--a4-marge-cotes, 20mm) var(--a4-marge-bas, 20mm);
-  background: var(--bg); color: var(--fg); box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25);
+  color: var(--fg);
   font-family: var(--apercu-police, inherit); font-size: var(--apercu-taille, 16px); line-height: 1.7;
 }
-/* Repères de fin de page : un trait par hauteur de feuille. */
-.doc-page::before {
-  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
-  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--page-hauteur, 297mm) - 1px), rgba(120, 130, 150, 0.6) calc(var(--page-hauteur, 297mm) - 1px), rgba(120, 130, 150, 0.6) var(--page-hauteur, 297mm));
-}
+/* Vraies pages : les feuilles sont dessinées derrière le texte, les espaces entre elles sont posés par
+   renderer/document/pages.js. Pendant la mesure, ces espaces disparaissent. */
+.doc-feuilles { position: absolute; inset: 0; pointer-events: none; }
+.doc-feuille { position: absolute; left: 0; right: 0; background: var(--bg); box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25); }
+.doc-numero { position: absolute; bottom: 8mm; left: 0; right: 0; text-align: center; font-size: 10px; line-height: 1; color: var(--fg-muted); }
+#document-editeur { position: relative; }
+.pm-doc .pm-espace, .pm-doc .pm-entete-repete { user-select: none; pointer-events: none; }
+.pm-doc .pm-espace > td { border: none; padding: 0; min-width: 0; }
+.doc-page.mesure .pm-espace, .doc-page.mesure .pm-entete-repete { display: none; }
+
+/* Emoji `:nom:` affichés ; leur nom revient quand le curseur le touche. */
+.pm-doc .emoji-nom { display: none; }
+
+/* Recherche dans la page */
+.pm-doc .trouve { background: #ffe066; color: #1f2937; border-radius: 2px; }
+.pm-doc .trouve.courant { background: #ff9f43; outline: 1px solid #c2410c; }
+#recherche-document { position: absolute; z-index: 20; right: 18px; display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; align-items: center; width: 400px; max-width: calc(100% - 36px); padding: 10px 12px; background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 0 0 8px 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22); font-size: 12px; }
+#recherche-document[hidden] { display: none; }
+#recherche-document input[type=text] { width: 100%; box-sizing: border-box; padding: 5px 7px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-alt); color: var(--fg); font-size: 13px; }
+#recherche-document .rd-actions { display: flex; gap: 4px; align-items: center; }
+#recherche-document .rd-options { display: flex; gap: 12px; grid-column: 1 / -1; align-items: center; }
+#recherche-document .rd-options label { display: inline-flex; gap: 4px; align-items: center; }
+#recherche-document .rd-compte { margin-left: auto; color: var(--fg-muted); }
+#recherche-document .rd-compte.vide { color: #b91c1c; }
 
 /* ───────── Contenu éditable (ProseMirror) ───────── */
-.pm-doc { outline: none; min-height: 40vh; position: relative; word-wrap: break-word; white-space: pre-wrap; white-space: break-spaces; font-variant-ligatures: none; }
+.pm-doc { outline: none; min-height: 40vh; position: relative; word-wrap: break-word; white-space: pre-wrap; font-variant-ligatures: none; }
 .pm-doc pre { white-space: pre-wrap; }
 .pm-doc li { position: relative; }
 .pm-doc .ProseMirror-selectednode { outline: 2px solid #8cf; }
@@ -38,22 +57,22 @@ body.focus main.mode-document #ruban, body.focus-editeur #ruban { display: none;
 @keyframes doc-curseur { to { visibility: hidden; } }
 .pm-doc.ProseMirror-focused .ProseMirror-gapcursor { display: block; }
 .ProseMirror-dropcursor { background: var(--accent); }
-.pm-doc > :first-child { margin-top: 0; }
 
 .pm-doc h1, .pm-doc h2 { border-bottom: 1px solid var(--border); padding-bottom: 6px; }
 .pm-doc h1 { font-size: 2em; } .pm-doc h2 { font-size: 1.5em; }
 .pm-doc blockquote { border-left: 4px solid var(--border); color: var(--fg-muted); margin: 0; padding: 0 16px; }
-.pm-doc table { border-collapse: collapse; table-layout: auto; margin: 0.6em 0; }
+.pm-doc table { border-collapse: collapse; table-layout: auto; }
+.pm-doc td > p, .pm-doc th > p, .pm-doc .serree > li > p, .pm-doc .serree > li.tache > .tache-contenu > p { margin: 0; }
 .pm-doc th, .pm-doc td { border: 1px solid var(--border); padding: 6px 12px; min-width: 3em; vertical-align: top; position: relative; }
 .pm-doc th { background: var(--bg-alt); font-weight: 600; }
 .pm-doc .selectedCell:after { z-index: 2; position: absolute; content: ''; inset: 0; background: rgba(120, 140, 255, 0.28); pointer-events: none; }
 .pm-doc img.doc-image { max-width: 100%; cursor: default; }
 .pm-doc img.ProseMirror-selectednode { outline: 2px solid var(--accent); }
-.pm-doc ul, .pm-doc ol { padding-left: 1.8em; }
+.pm-doc ul, .pm-doc ol { padding-left: 40px; }
 
 /* Bloc de code : langage en haut à droite. */
 .pm-doc pre.bloc-code { position: relative; background: var(--bg-alt); padding: 12px; border-radius: 6px; overflow-x: auto; }
-.pm-doc pre.bloc-code code { background: none; padding: 0; display: block; font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 0.9em; }
+.pm-doc pre.bloc-code code { background: none; padding: 1em; display: block; font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 0.9em; }
 .pm-doc .bloc-code-entete { position: absolute; top: 2px; right: 6px; user-select: none; }
 .pm-doc .bloc-code-langue { width: 7em; border: none; background: transparent; color: var(--fg-muted); font-size: 11px; text-align: right; }
 .pm-doc .bloc-code-langue:focus { background: var(--bg); outline: 1px solid var(--border); }
@@ -66,7 +85,7 @@ body.focus main.mode-document #ruban, body.focus-editeur #ruban { display: none;
 
 /* Encadrés : le titre vient de l'attribut. */
 .pm-doc .markdown-alert { border-left: 4px solid var(--alert-color, var(--accent)); background: color-mix(in srgb, var(--alert-color, var(--accent)) 8%, transparent); padding: 0.8rem 1rem; margin: 1.2rem 0; border-radius: 0 6px 6px 0; }
-.pm-doc .markdown-alert::before { content: attr(data-titre); display: block; font-weight: 600; color: var(--alert-color, var(--accent)); margin-bottom: 0.3em; user-select: none; }
+.pm-doc .markdown-alert::before { content: attr(data-titre); display: block; font-weight: 600; color: var(--alert-color, var(--accent)); margin-bottom: 1em; user-select: none; }
 .pm-doc .markdown-alert-note { --alert-color: #2563eb; }
 .pm-doc .markdown-alert-tip { --alert-color: #15803d; }
 .pm-doc .markdown-alert-important { --alert-color: #7c3aed; }
@@ -85,6 +104,8 @@ body.focus main.mode-document #ruban, body.focus-editeur #ruban { display: none;
 .pm-doc .note-def::before { content: '[' attr(data-footnote-def) ']'; float: left; margin-right: 0.5em; font-weight: 600; color: var(--accent); }
 .pm-doc .note-def > * { margin: 0.2em 0; overflow: hidden; }
 .pm-doc .math-ligne { cursor: pointer; display: inline-block; }
+.pm-doc .math-ligne:has(> .katex-display) { width: 100%; vertical-align: top; }
+.pm-doc .math-ligne > .katex-display { margin: 0; }
 .pm-doc .math-ligne:hover, .pm-doc .math-bloc:hover { outline: 1px dashed var(--border); }
 .pm-doc .math-bloc { text-align: center; cursor: pointer; margin: 0.8em 0; user-select: none; }
 .pm-doc .mermaid-bloc { position: relative; text-align: center; margin: 1em 0; padding: 6px; border: 1px dashed transparent; cursor: pointer; user-select: none; }
@@ -217,6 +238,24 @@ body.focus main.mode-document #ruban, body.focus-editeur #ruban { display: none;
 .dg-ligne input[type=text] { flex: 1; min-width: 0; }
 .dg-ligne.message select { max-width: 120px; }
 
+/* Éditeur en listes (Gantt, classes, carte mentale…) : une grille par ligne, étiquettes sur la première. */
+.dg-colonnes.listes .dg-gauche { flex: 2; }
+.dg-editeur.listes { overflow: auto; gap: 16px; padding-right: 4px; }
+.dg-props.vide { display: none; }
+.dg-reglages { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.dg-ligne.grille { display: grid; gap: 6px; align-items: end; }
+.dg-champ { display: flex; flex-direction: column; gap: 2px; min-width: 0; margin: 0; font-size: 11px; color: var(--fg-muted); }
+.dg-champ > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dg-champ input, .dg-champ select, .dg-champ textarea { box-sizing: border-box; padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-alt); color: var(--fg); font-size: 12px; font-family: inherit; }
+.dg-champ textarea { resize: vertical; }
+.dg-ligne.grille ~ .dg-ligne.grille .dg-champ > span:first-child { display: none; }
+.dg-champ.sans-objet { visibility: hidden; }
+.dg-niveau, .dg-actions { display: flex; gap: 2px; }
+.dg-niveau .dg-btn, .dg-actions .dg-btn { padding: 4px 7px; }
+.dg-liste > .dg-btn { align-self: flex-start; }
+/* Un planning est très large : on le fait défiler plutôt que de le réduire à l'illisible. */
+.dg-apercu svg[aria-roledescription="gantt"] { min-width: 760px; }
+
 /* ───────── Format de page (réglages / ruban) appliqué aux feuilles de l'aperçu ───────── */
 #preview.pagine .a4-feuilles { grid-template-columns: var(--page-largeur, 210mm); }
 #preview.pagine .a4-feuilles.double { grid-template-columns: repeat(2, var(--page-largeur, 210mm)); }
@@ -226,3 +265,5 @@ body.focus main.mode-document #ruban, body.focus-editeur #ruban { display: none;
 .modal-content.diagramme select, .modal-content.diagramme .dg-btn { width: auto; margin-top: 0; }
 .modal-content.diagramme .dg-props select, .modal-content.diagramme .dg-props input, .modal-content.diagramme .dg-props textarea { width: 100%; margin-top: 0; }
 .modal-content.diagramme .dg-ligne input[type=text] { width: auto; margin-top: 0; }
+.modal-content.diagramme .dg-champ { display: flex; margin: 0; font-size: 11px; }
+.modal-content.diagramme .dg-editeur.listes .dg-champ input, .modal-content.diagramme .dg-editeur.listes .dg-champ select, .modal-content.diagramme .dg-editeur.listes .dg-champ textarea { width: 100%; min-width: 0; margin-top: 0; }

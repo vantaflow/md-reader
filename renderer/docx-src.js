@@ -9,8 +9,9 @@
 import {
   Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, ImageRun,
   ExternalHyperlink, PageBreak, AlignmentType, ShadingType, BorderStyle, LevelFormat, UnderlineType,
-  Header, Footer, PageNumber, PageOrientation,
+  Header, Footer, PageNumber, PageOrientation, XmlComponent,
 } from 'docx';
+import omml from './lib/omml.js';
 
 // Tailles de papier en twips (largeur, hauteur en portrait).
 const PAPIERS = { A4: [11906, 16838], Letter: [12240, 15840], Legal: [12240, 20160], A3: [16838, 23811], A5: [8391, 11906] };
@@ -35,11 +36,40 @@ function demiPoints(t) {
   return Math.round(pt * 2);
 }
 
-// Page A4, marges de 2 cm : largeur utile en twips (1/20 de point) puis en pixels (96 dpi).
-const LARGEUR_PAGE_TWIPS = 11906;
+// Longueurs en twips (1/20 de point), 15 par pixel à 96 dpi. Marges de 2 cm par défaut.
 const MARGE_TWIPS = 1134;
-const LARGEUR_UTILE_TWIPS = LARGEUR_PAGE_TWIPS - 2 * MARGE_TWIPS;
-const LARGEUR_UTILE_PX = Math.round(LARGEUR_UTILE_TWIPS / 15);
+const TWIPS_PAR_PX = 15;
+const COTE_MAX_PX = 8000; // au-delà, Chromium peut rendre une image vide
+const LARGEUR_MIN_TWIPS = 1440; // des marges démesurées laissent au moins un pouce
+
+// Mise en page : mêmes réglages que l'export PDF (format, orientation, marges).
+// `largeurUtile` est ce qu'il reste entre les marges : la place d'un tableau ou d'une image.
+function miseEnPage(page) {
+  const dim = PAPIERS[page?.format] || PAPIERS.A4;
+  const paysage = !!page?.paysage;
+  const mm = (v) => (Number.isFinite(v) ? Math.round(v * 56.69) : MARGE_TWIPS);
+  const cotes = mm(page?.margeCotesMm);
+  const marges = { top: mm(page?.margeHautMm), bottom: mm(page?.margeBasMm), left: cotes, right: cotes };
+  return { dim, paysage, marges, largeurUtile: Math.max(LARGEUR_MIN_TWIPS, dim[paysage ? 1 : 0] - 2 * cotes) };
+}
+
+// Pose dans le document un arbre OMML de renderer/lib/omml.js.
+class NoeudOmml extends XmlComponent {
+  constructor({ nom, attrs, enfants }) {
+    super(nom);
+    if (Object.keys(attrs).length) this.root.push({ _attr: attrs });
+    for (const e of enfants) this.root.push(e.texte !== undefined ? e.texte : new NoeudOmml(e));
+  }
+}
+
+// Élément MathML du DOM -> arbre simple attendu par renderer/lib/omml.js.
+function arbreMathml(el) {
+  return {
+    nom: el.localName,
+    attrs: Object.fromEntries([...el.attributes].map((a) => [a.name, a.value])),
+    enfants: [...el.childNodes].filter((x) => x.nodeType === 1 || x.nodeType === 3).map((x) => (x.nodeType === 3 ? { texte: x.data } : arbreMathml(x))),
+  };
+}
 const POLICE_CODE = 'Courier New';
 const FOND_CODE = 'EEEEEE';
 const TITRES = [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3, HeadingLevel.HEADING_4, HeadingLevel.HEADING_5, HeadingLevel.HEADING_6];
@@ -74,20 +104,24 @@ function detecterMime(o, indice) {
 
 function chargerImageDom(octets, mime) {
   return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(new Blob([octets], { type: mime }));
+    // Un SVG passe par une adresse `data:` : avec `blob:`, Chromium refuse de relire le dessin s'il
+    // contient du HTML, ce qui est le cas des étiquettes de Mermaid.
+    const svg = mime === 'image/svg+xml';
+    const url = svg ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new TextDecoder().decode(octets)) : URL.createObjectURL(new Blob([octets], { type: mime }));
+    const liberer = () => { if (!svg) URL.revokeObjectURL(url); };
     const img = new Image();
-    img.onload = () => { resolve({ img, url }); };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image illisible')); };
+    img.onload = () => { resolve({ img, liberer }); };
+    img.onerror = () => { liberer(); reject(new Error('image illisible')); };
     img.src = url;
   });
 }
 
 // Prépare une image pour Word : png/jpg/gif conservés tels quels, tout le
 // reste (svg, webp…) rasterisé en png par un canvas. Dimensions en pixels,
-// plafonnées à la largeur utile (moins `retraitPx`).
-async function preparerImage({ octets, mime }, { retraitPx = 0, taille = null } = {}) {
+// plafonnées à `largeurMaxPx`.
+async function preparerImage({ octets, mime }, { largeurMaxPx, taille = null }) {
   const type = detecterMime(octets, mime);
-  const { img, url } = await chargerImageDom(octets, type);
+  const { img, liberer } = await chargerImageDom(octets, type);
   try {
     let w = img.naturalWidth || (taille && taille.w) || 600;
     let h = img.naturalHeight || (taille && taille.h) || 300;
@@ -98,7 +132,7 @@ async function preparerImage({ octets, mime }, { retraitPx = 0, taille = null } 
     else if (type === 'image/jpeg') sortie = 'jpg';
     else if (type === 'image/gif') sortie = 'gif';
     else {
-      const echelle = 2;
+      const echelle = Math.min(2, COTE_MAX_PX / Math.max(w, h, 1));
       const c = document.createElement('canvas');
       c.width = Math.max(1, Math.round(w * echelle));
       c.height = Math.max(1, Math.round(h * echelle));
@@ -111,10 +145,9 @@ async function preparerImage({ octets, mime }, { retraitPx = 0, taille = null } 
       data = new Uint8Array(await blob.arrayBuffer());
       sortie = 'png';
     }
-    const max = Math.max(50, LARGEUR_UTILE_PX - retraitPx);
-    if (w > max) { h = Math.round(h * max / w); w = max; }
+    if (w > largeurMaxPx) { h = Math.round(h * largeurMaxPx / w); w = largeurMaxPx; }
     return { data, type: sortie, width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) };
-  } finally { URL.revokeObjectURL(url); }
+  } finally { liberer(); }
 }
 
 // ── Conversion ────────────────────────────────────────────────────────────
@@ -130,6 +163,8 @@ function estBloc(n) {
 export async function creerDocx(racine, { lireOctets, titre = 'Document', style = null, page = null } = {}) {
   const reglagesNumerotation = new Map(); // référence -> config
   let compteurListes = 0;
+  const { dim, paysage, marges, largeurUtile } = miseEnPage(page);
+  const largeurMaxPx = (ctx) => Math.max(50, Math.round((largeurUtile - (ctx.retrait || 0)) / TWIPS_PAR_PX));
 
   const refNumerotee = (start) => {
     compteurListes += 1;
@@ -158,7 +193,7 @@ export async function creerDocx(racine, { lireOctets, titre = 'Document', style 
     const src = img.getAttribute('src') || '';
     const alt = img.getAttribute('alt') || '';
     try {
-      const p = await imageDepuisSrc(src, { retraitPx: Math.round((ctx.retrait || 0) / 15) });
+      const p = await imageDepuisSrc(src, { largeurMaxPx: largeurMaxPx(ctx) });
       if (p) {
         return new ImageRun({ type: p.type, data: p.data, transformation: { width: p.width, height: p.height }, altText: { name: alt || 'image', title: alt, description: alt } });
       }
@@ -178,7 +213,7 @@ export async function creerDocx(racine, { lireOctets, titre = 'Document', style 
       clone.setAttribute('height', String(Math.round(h)));
       clone.removeAttribute('style');
       const octets = new TextEncoder().encode(new XMLSerializer().serializeToString(clone));
-      const p = await preparerImage({ octets, mime: 'image/svg+xml' }, { retraitPx: Math.round((ctx.retrait || 0) / 15), taille: { w, h } });
+      const p = await preparerImage({ octets, mime: 'image/svg+xml' }, { largeurMaxPx: largeurMaxPx(ctx), taille: { w, h } });
       return new ImageRun({ type: p.type, data: p.data, transformation: { width: p.width, height: p.height }, altText: { name: 'schéma', title: 'schéma', description: 'schéma' } });
     } catch {
       return new TextRun({ text: '[schéma]', italics: true, color: '888888' });
@@ -224,6 +259,11 @@ export async function creerDocx(racine, { lireOctets, titre = 'Document', style 
     if (tag === 'SCRIPT' || tag === 'STYLE') return [];
     if (tag === 'A' && n.hasAttribute('data-footnote-backref')) return [];
     if (n.classList && n.classList.contains('katex')) {
+      const math = n.querySelector('math');
+      if (math) {
+        const equation = omml.convertir(arbreMathml(math));
+        return [new NoeudOmml(n.closest('.katex-display') ? omml.centrer(equation) : equation)];
+      }
       const tex = n.querySelector('annotation[encoding="application/x-tex"]');
       const texte = tex ? tex.textContent : n.textContent;
       return [new TextRun({ text: texte, italics: true, font: POLICE_CODE, size: 20 })];
@@ -339,7 +379,7 @@ export async function creerDocx(racine, { lireOctets, titre = 'Document', style 
   async function tableau(t, ctx) {
     const lignes = [...t.querySelectorAll('tr')].filter((tr) => tr.closest('table') === t);
     const nbCols = Math.max(1, ...lignes.map((tr) => tr.children.length));
-    const largeur = LARGEUR_UTILE_TWIPS - retraitCtx(ctx);
+    const largeur = largeurUtile - retraitCtx(ctx);
     const colonnes = Array.from({ length: nbCols }, () => Math.floor(largeur / nbCols));
     const rows = [];
     for (const tr of lignes) {
@@ -431,14 +471,7 @@ export async function creerDocx(racine, { lireOctets, titre = 'Document', style 
       stylesTitres[k] = { run: { ...(style.couleurTitres ? { color: style.couleurTitres } : {}), ...(style.police ? { font: style.police } : {}) } };
     }
   }
-  // Mise en page : mêmes réglages que l'export PDF (format, orientation, marges, en-tête, pied).
-  const dim = PAPIERS[page && page.format] || PAPIERS.A4;
-  const paysage = !!(page && page.paysage);
-  const mm = (v, defaut) => (Number.isFinite(v) ? Math.round(v * 56.69) : defaut);
-  const marges = {
-    top: mm(page && page.margeHautMm, MARGE_TWIPS), bottom: mm(page && page.margeBasMm, MARGE_TWIPS),
-    left: mm(page && page.margeCotesMm, MARGE_TWIPS), right: mm(page && page.margeCotesMm, MARGE_TWIPS),
-  };
+  // En-tête et pied de page : mêmes réglages que l'export PDF.
   const petit = { size: 16, color: '666666' };
   const enTetes = {};
   if (page && page.enTete) enTetes.headers = { default: new Header({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: page.enTete, ...petit })] })] }) };

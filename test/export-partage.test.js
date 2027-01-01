@@ -105,6 +105,8 @@ test('HTML riche : images en data URI conservées, contenu hostile retiré', () 
 test('HTML riche : un style existant garde le dernier mot ; enveloppe stylée', () => {
   assert.match(riche.inliner('<p style="margin:5px">x</p>'), /style="[^"]*margin:0 0 10px;[^"]*margin:5px"/);
   assert.match(riche.versHtmlRiche('<p>x</p>'), /^<div style="font-family:/);
+  // Les guillemets des noms de police ne ferment pas l'attribut : taille et couleur en font partie.
+  assert.match(riche.enveloppe(''), /^<div style="[^"]*Segoe UI[^"]*font-size:14px;[^"]*color:#222222;"><\/div>$/);
 });
 
 test('presse-papiers : écrit le HTML et le texte, refuse le reste', async () => {
